@@ -75,6 +75,8 @@ final class Updater {
         if (busy) return;
         busy = true;
         cancelled = false;
+        // Before the install starts, or its first answer would get lost.
+        listen();
         new Thread(() -> {
             try {
                 work();
@@ -188,7 +190,6 @@ final class Updater {
                 for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
                 session.fsync(out);
             }
-            ui.post(this::listen);
             Intent status = new Intent(ACTION).setPackage(activity.getPackageName());
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             session.commit(PendingIntent.getBroadcast(activity, id, status, flags).getIntentSender());
@@ -196,7 +197,7 @@ final class Updater {
     }
 
     private void listen() {
-        if (registered || activity.isDestroyed()) return;
+        if (registered) return;
         registered = true;
         IntentFilter filter = new IntentFilter(ACTION);
         if (Build.VERSION.SDK_INT >= 33) {

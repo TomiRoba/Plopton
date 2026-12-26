@@ -165,6 +165,18 @@ def play(d, _):
     d.press("Towns")
     d.shot("7-town-list")
     d.press("Close")
+    d.press("Photo")
+    d.press("Remove blocks")
+    d.tap(d.w * .5, d.h * .55)
+    time.sleep(1)
+    d.press("Undo")
+    d.shot("8-tools")
+    d.press("Settings")
+    d.press("Language")
+    d.press("Русский")
+    time.sleep(4)
+    d.press("Настройки")
+    d.shot("9-russian")
 
 
 def update(d, new):

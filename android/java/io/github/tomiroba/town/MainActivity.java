@@ -463,6 +463,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         v.setBackground(Ui.shape(open ? Ui.ACCENT : Ui.LINE, ui.dp(12)));
         int edge = ui.dp(open ? 3 : 0);
         v.setPadding(edge, edge, edge, edge);
+        v.setCropToPadding(true);
         v.setClipToOutline(true);
         v.setContentDescription(getString(R.string.towns));
         v.setOnClickListener(x -> {

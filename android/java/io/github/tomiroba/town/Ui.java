@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -165,8 +166,11 @@ final class Ui {
         s.setChecked(on);
         s.setMinHeight(dp(48));
         int[][] states = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(states, new int[] {ACCENT, 0xFFFFFFFF}));
-        s.setTrackTintList(new ColorStateList(states, new int[] {0x88D9573F, 0xFFC9C2B4}));
+        // Older versions use the accent colour of the theme.
+        if (Build.VERSION.SDK_INT >= 23) {
+            s.setThumbTintList(new ColorStateList(states, new int[] {ACCENT, 0xFFFFFFFF}));
+            s.setTrackTintList(new ColorStateList(states, new int[] {0x88D9573F, 0xFFC9C2B4}));
+        }
         s.setOnCheckedChangeListener((CompoundButton b, boolean v) -> t.set(v));
         return s;
     }
