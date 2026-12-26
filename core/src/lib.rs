@@ -37,16 +37,16 @@ pub fn hash(a: u32, b: u32, c: u32) -> u32 {
 pub struct Rng(pub u32);
 
 impl Rng {
-    pub fn next(&mut self) -> u32 {
+    pub fn bits(&mut self) -> u32 {
         self.0 = self.0.wrapping_add(0x9E37_79B9);
         hash(self.0, 17, 91)
     }
     pub fn below(&mut self, n: usize) -> usize {
-        (self.next() as usize) % n.max(1)
+        (self.bits() as usize) % n.max(1)
     }
     /// Uniform in `0.0..1.0`.
     pub fn f(&mut self) -> f32 {
-        (self.next() >> 8) as f32 / (1u32 << 24) as f32
+        (self.bits() >> 8) as f32 / (1u32 << 24) as f32
     }
     pub fn range(&mut self, a: f32, b: f32) -> f32 {
         a + (b - a) * self.f()

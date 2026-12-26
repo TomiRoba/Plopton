@@ -206,9 +206,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
             sound.click();
             game.run(() -> Native.color(index));
         });
-        int height = getResources().getDisplayMetrics().heightPixels;
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ui.dp(58), Math.min(ui.dp(570), height - ui.dp(28)), Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        hud.addView(palette, p);
+        hud.addView(palette, paletteSize());
 
         LinearLayout top = new LinearLayout(this);
         top.addView(ui.round(R.drawable.ic_photo, R.string.photo, v -> photo()));
@@ -248,6 +246,19 @@ public final class MainActivity extends Activity implements GameView.Listener {
             hud.addView(hint, h);
         }
         hud.setLayoutParams(new FrameLayout.LayoutParams(fill, fill));
+    }
+
+    private FrameLayout.LayoutParams paletteSize() {
+        int height = getResources().getDisplayMetrics().heightPixels;
+        return new FrameLayout.LayoutParams(ui.dp(58), Math.min(ui.dp(570), height - ui.dp(28)), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+    }
+
+    /** Turning the screen keeps the game and a running update alive. */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        closeSheet();
+        palette.setLayoutParams(paletteSize());
     }
 
     private void toggleEraser() {
