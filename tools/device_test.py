@@ -190,7 +190,7 @@ def play(d, _):
     d.open("Settings", "Time of day")
     shell(f"input swipe {d.w * .6:.0f} {d.h * .8:.0f} {d.w * .6:.0f} {d.h * .3:.0f} 500")
     time.sleep(2)
-    d.press("Language")
+    d.open("Language", "English")
     # Android 5 cannot print other alphabets, so find Russian by its place below English.
     rows = {text: (x, y) for text, x, y in d.nodes()}
     (x, y0), (_, y1) = rows["System language"], rows["English"]
