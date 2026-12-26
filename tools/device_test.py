@@ -169,7 +169,7 @@ def play(d, _):
     d.expect("Take away")
     d.shot("1-tutorial")
     x, y = int(d.w * .5), int(d.h * .47)
-    shell(f"input swipe {x} {y} {x} {y} 900")
+    shell(f"input swipe {x} {y} {x} {y} 1500")
     d.expect("Look around")
     d.press("Close")
     for x, y in [(.5, .5), (.5, .5), (.5, .49), (.62, .52), (.62, .52), (.42, .56), (.42, .55), (.55, .58)]:

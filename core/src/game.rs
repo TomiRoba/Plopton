@@ -743,6 +743,8 @@ impl Game {
 
     pub fn frame(&mut self, dt: f32) {
         self.watch_speed(dt);
+        // A long press takes the same time on slow devices.
+        let passed = dt.clamp(0.0, 0.2);
         let dt = dt.clamp(0.0, 0.05);
         // Wrapped to keep precision in the shaders of weak GPUs.
         self.time = (self.time + dt) % 3600.0;
@@ -750,7 +752,7 @@ impl Game {
 
         if self.gesture == Gesture::Press {
             let p = &mut self.pointers[0];
-            p.age += dt;
+            p.age += passed;
             if p.age > HOLD_SECONDS {
                 let pos = p.pos;
                 self.gesture = Gesture::Done;

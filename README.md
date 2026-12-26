@@ -74,7 +74,7 @@ Updates only install over an app signed with the same key.
 | `core` | Grid, town, mesh generation, renderer, input, sound synthesis |
 | `android` | Java shell, JNI bindings, resources |
 | `desktop` | Development window and headless screenshots |
-| `tools` | APK build, device tests, clay icons, tutorial pictures |
+| `tools` | APK build, device tests, icon drawing, tutorial pictures |
 
 ## License
 
