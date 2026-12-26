@@ -39,22 +39,38 @@ jobs:
       matrix:
         api: [21, 34]
         part: [play, update]
+    env:
+      IMAGE: system-images;android-${{ matrix.api }};default;x86_64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apks, path: build }
-      - name: Start emulator
+      - name: Install emulator
+        timeout-minutes: 5
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK=$ANDROID_HOME; IMAGE="system-images;android-${{ matrix.api }};default;x86_64"
-          yes | $SDK/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "$IMAGE" > /dev/null
-          echo no | $SDK/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d pixel
-          echo "$SDK/platform-tools" >> $GITHUB_PATH
-          nohup $SDK/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 > emulator.log 2>&1 &
-          timeout 300 sh -c "until [ \"\$($SDK/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 2; done" || { tail -30 emulator.log; exit 1; }
+          (yes || true) | timeout 280 $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+      - name: Create device
+        timeout-minutes: 1
+        run: |
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d "Nexus 5"
+          adb start-server < /dev/null > /dev/null 2>&1
+      - name: Boot
+        timeout-minutes: 5
+        run: |
+          nohup $ANDROID_HOME/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 2048 -cores 4 < /dev/null > emulator.log 2>&1 &
+          for i in $(seq 120); do
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          tail -5 emulator.log; adb devices
+          [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
           sleep 5
-      - run: python3 tools/device_test.py ${{ matrix.part }} build/old.apk build/new.apk shots
+      - timeout-minutes: 5
+        run: python3 tools/device_test.py ${{ matrix.part }} build/old.apk build/new.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
