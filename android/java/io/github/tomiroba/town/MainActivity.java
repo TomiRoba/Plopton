@@ -242,7 +242,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
             hint.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(12));
             hint.setBackground(Ui.shape(0xF2FBF6EC, ui.dp(18)));
             FrameLayout.LayoutParams h = new FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            h.setMargins(ui.dp(66), 0, ui.dp(16), ui.dp(84));
+            h.setMargins(ui.dp(66), 0, ui.dp(66), ui.dp(84));
             hud.addView(hint, h);
         }
         hud.setLayoutParams(new FrameLayout.LayoutParams(fill, fill));

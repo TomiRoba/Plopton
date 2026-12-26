@@ -34,7 +34,7 @@
     <string name="up_to_date">最新バージョンです</string>
     <string name="update_title">新しいバージョン %1$s</string>
     <string name="update_loading">建築中… %1$d%%</string>
-    <string name="update_installing">もうすぐ完了：インストール中</string>
+    <string name="update_installing">インストール中です。ゲームが閉じたら、もう一度開いてください</string>
     <string name="update_failed">更新できませんでした。後でもう一度お試しください</string>
     <string name="updated_to">%1$s に更新しました</string>
     <string name="later">あとで</string>

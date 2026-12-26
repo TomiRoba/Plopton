@@ -34,7 +34,7 @@
     <string name="up_to_date">Du hast die neueste Version</string>
     <string name="update_title">Neue Version %1$s</string>
     <string name="update_loading">Wird gebaut… %1$d%%</string>
-    <string name="update_installing">Fast fertig: wird installiert</string>
+    <string name="update_installing">Wird installiert. Das Spiel schließt sich, öffne es einfach wieder</string>
     <string name="update_failed">Update fehlgeschlagen, bitte später erneut versuchen</string>
     <string name="updated_to">Aktualisiert auf %1$s</string>
     <string name="later">Später</string>

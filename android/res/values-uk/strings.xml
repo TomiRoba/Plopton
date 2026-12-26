@@ -34,7 +34,7 @@
     <string name="up_to_date">У вас остання версія</string>
     <string name="update_title">Нова версія %1$s</string>
     <string name="update_loading">Будуємо… %1$d%%</string>
-    <string name="update_installing">Майже готово: встановлюємо</string>
+    <string name="update_installing">Встановлюємо. Гра закриється, просто відкрийте її знову</string>
     <string name="update_failed">Не вдалося оновити, спробуйте пізніше</string>
     <string name="updated_to">Оновлено до %1$s</string>
     <string name="later">Пізніше</string>

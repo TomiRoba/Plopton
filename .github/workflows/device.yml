@@ -59,12 +59,13 @@ jobs:
         run: |
           mkdir -p $ANDROID_AVD_HOME
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d "Nexus 5"
+          echo "disk.dataPartition.size=2G" >> $ANDROID_AVD_HOME/test.avd/config.ini
           adb start-server < /dev/null > /dev/null 2>&1
       - name: Boot
         timeout-minutes: 5
         run: |
           nohup $ANDROID_HOME/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 2048 -cores 4 < /dev/null > emulator.log 2>&1 &
+            -gpu swiftshader_indirect -memory 2048 -cores 2 -partition-size 2047 < /dev/null > emulator.log 2>&1 &
           EMULATOR=$!
           for i in $(seq 120); do
             [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break

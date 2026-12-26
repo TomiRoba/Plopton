@@ -127,6 +127,8 @@ def main():
     d = Device(out)
     adb("uninstall", APP, check=False)
     adb("install", old)
+    # Android explains full screen apps once, on top of the game.
+    shell("settings put secure immersive_mode_confirmations confirmed", check=False)
     adb("logcat", "-c")
     {"play": play, "update": update}[part](d, new)
     d.check()
@@ -143,6 +145,7 @@ def play(d, _):
     time.sleep(1)
     d.shot("2-built")
     shell(f"input swipe {d.w * .7:.0f} {d.h * .6:.0f} {d.w * .4:.0f} {d.h * .55:.0f} 400")
+    time.sleep(1)
     d.press("Undo")
     d.press("Settings")
     d.shot("3-settings")
@@ -172,9 +175,10 @@ def update(d, new):
         shell("settings put secure install_non_market_apps 1")
         shell("settings put global install_non_market_apps 1", check=False)
     d.start()
-    time.sleep(5)
-    d.shot("8-update")
-    time.sleep(8)
+    for i in range(3):
+        time.sleep(3)
+        d.shot(f"8-update-{i}")
+    time.sleep(6)
     d.shot("9-install")
     for _ in range(6):
         if d.version() == "0.1.1":

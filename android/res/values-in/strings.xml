@@ -34,7 +34,7 @@
     <string name="up_to_date">Anda memakai versi terbaru</string>
     <string name="update_title">Versi baru %1$s</string>
     <string name="update_loading">Membangun… %1$d%%</string>
-    <string name="update_installing">Hampir selesai: memasang</string>
+    <string name="update_installing">Memasang. Game akan tertutup, cukup buka lagi</string>
     <string name="update_failed">Pembaruan gagal, coba lagi nanti</string>
     <string name="updated_to">Diperbarui ke %1$s</string>
     <string name="later">Nanti</string>

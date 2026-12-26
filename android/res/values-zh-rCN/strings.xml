@@ -34,7 +34,7 @@
     <string name="up_to_date">已是最新版本</string>
     <string name="update_title">新版本 %1$s</string>
     <string name="update_loading">建造中… %1$d%%</string>
-    <string name="update_installing">即将完成：正在安装</string>
+    <string name="update_installing">正在安装。游戏将会关闭，请重新打开</string>
     <string name="update_failed">更新失败，请稍后再试</string>
     <string name="updated_to">已更新到 %1$s</string>
     <string name="later">稍后</string>

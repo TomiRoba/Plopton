@@ -34,7 +34,7 @@
     <string name="up_to_date">En son sürümü kullanıyorsunuz</string>
     <string name="update_title">Yeni sürüm %1$s</string>
     <string name="update_loading">İnşa ediliyor… %%%1$d</string>
-    <string name="update_installing">Neredeyse bitti: yükleniyor</string>
+    <string name="update_installing">Yükleniyor. Oyun kapanacak, yeniden açmanız yeterli</string>
     <string name="update_failed">Güncelleme başarısız oldu, daha sonra deneyin</string>
     <string name="updated_to">%1$s sürümüne güncellendi</string>
     <string name="later">Sonra</string>

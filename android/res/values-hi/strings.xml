@@ -34,7 +34,7 @@
     <string name="up_to_date">आपके पास नया संस्करण है</string>
     <string name="update_title">नया संस्करण %1$s</string>
     <string name="update_loading">बन रहा है… %1$d%%</string>
-    <string name="update_installing">बस हो गया: इंस्टॉल हो रहा है</string>
+    <string name="update_installing">इंस्टॉल हो रहा है। गेम बंद होगा, बस उसे फिर से खोलें</string>
     <string name="update_failed">अपडेट नहीं हो सका, बाद में कोशिश करें</string>
     <string name="updated_to">%1$s पर अपडेट हुआ</string>
     <string name="later">बाद में</string>
