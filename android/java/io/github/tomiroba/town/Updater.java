@@ -98,19 +98,34 @@ final class Updater {
         registered = false;
     }
 
-    private void work() throws Exception {
+    /** Newest release, or null if there is none. */
+    private JSONObject latest() throws Exception {
         HttpURLConnection http = open(activity.getString(R.string.update_url));
-        JSONObject release;
         try {
             // 404: no release yet, or the repository is private.
-            if (http.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) {
-                ui.post(listener::onUpToDate);
-                return;
-            }
+            if (http.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) return null;
             if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode());
-            release = new JSONObject(readText(http.getInputStream()));
+            return new JSONObject(readText(http.getInputStream()));
         } finally {
             http.disconnect();
+        }
+    }
+
+    private void work() throws Exception {
+        JSONObject release;
+        for (int attempt = 0; ; attempt++) {
+            try {
+                release = latest();
+                break;
+            } catch (IOException e) {
+                // A phone that just woke up needs some seconds to get online.
+                if (attempt == 2 || cancelled) throw e;
+                Thread.sleep(3000);
+            }
+        }
+        if (release == null) {
+            ui.post(listener::onUpToDate);
+            return;
         }
         String version = release.getString("tag_name").replaceFirst("^v", "");
         JSONObject asset = findApk(release.getJSONArray("assets"));

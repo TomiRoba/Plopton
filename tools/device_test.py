@@ -232,7 +232,7 @@ def update(d, new):
         shell("settings put secure install_non_market_apps 1")
         shell("settings put global install_non_market_apps 1", check=False)
     d.start()
-    for i in range(3):
+    for i in range(4):
         time.sleep(3)
         d.shot(f"8-update-{i}")
     time.sleep(6)
