@@ -78,6 +78,22 @@ class Device:
             sys.exit(f"{labels} not found, on screen: {[n[0] for n in self.nodes() if n[0]]}")
         return False
 
+    def wait_for(self, label, tries=8):
+        for _ in range(tries):
+            if any(n[0] == label for n in self.nodes()):
+                return True
+        return False
+
+    def open(self, button, marker):
+        """Opens a panel; emulators without a GPU may need a moment."""
+        for _ in range(3):
+            self.press(button)
+            if self.wait_for(marker, 4):
+                time.sleep(1)
+                return
+        self.shot("failed")
+        sys.exit(f"{button} did not open")
+
     def start(self):
         shell(f"am start -W -n {APP}/.MainActivity")
 
@@ -147,10 +163,10 @@ def play(d, _):
     shell(f"input swipe {d.w * .7:.0f} {d.h * .6:.0f} {d.w * .4:.0f} {d.h * .55:.0f} 400")
     time.sleep(1)
     d.press("Undo")
-    d.press("Settings")
+    d.open("Settings", "Time of day")
     d.shot("3-settings")
     d.press("Close")
-    d.press("Towns")
+    d.open("Towns", "New town")
     d.shot("4-towns")
     d.press("Surprise me")
     time.sleep(6)
@@ -162,7 +178,7 @@ def play(d, _):
     d.start()
     time.sleep(6)
     d.shot("6-restored")
-    d.press("Towns")
+    d.open("Towns", "New town")
     d.shot("7-town-list")
     d.press("Close")
     d.press("Photo")
@@ -171,14 +187,20 @@ def play(d, _):
     time.sleep(1)
     d.press("Undo")
     d.shot("8-tools")
-    d.press("Settings")
+    d.open("Settings", "Time of day")
     shell(f"input swipe {d.w * .6:.0f} {d.h * .8:.0f} {d.w * .6:.0f} {d.h * .3:.0f} 500")
     time.sleep(2)
     d.press("Language")
-    d.press("Русский")
+    # Android 5 cannot print other alphabets, so find Russian by its place below English.
+    rows = {text: (x, y) for text, x, y in d.nodes()}
+    (x, y0), (_, y1) = rows["System language"], rows["English"]
+    d.tap(x, 2 * y1 - y0)
+    time.sleep(6)
+    if any(text in ("Settings", "Undo") for text, _, _ in d.nodes()):
+        d.shot("failed")
+        sys.exit("The language did not change")
+    d.tap(d.w - 36 * d.density, 36 * d.density)
     time.sleep(4)
-    d.press("Настройки")
-    time.sleep(2)
     d.shot("9-russian")
 
 
