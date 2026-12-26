@@ -172,10 +172,13 @@ def play(d, _):
     d.press("Undo")
     d.shot("8-tools")
     d.press("Settings")
+    shell(f"input swipe {d.w * .6:.0f} {d.h * .8:.0f} {d.w * .6:.0f} {d.h * .3:.0f} 500")
+    time.sleep(2)
     d.press("Language")
     d.press("Русский")
     time.sleep(4)
     d.press("Настройки")
+    time.sleep(2)
     d.shot("9-russian")
 
 

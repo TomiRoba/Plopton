@@ -293,7 +293,9 @@ impl Game {
         }
         let c = (lo + hi) * 0.5;
         self.goal.target = vec3(c.x, 0.6 + top as f32 * 0.22, c.y);
-        self.goal.dist = ((hi - lo).length() * 1.15 + top as f32 * 0.7).clamp(14.0, 48.0);
+        // Upright screens are narrow and the palette covers their left edge.
+        let room = if self.size.0 < self.size.1 { 1.5 } else { 1.15 };
+        self.goal.dist = ((hi - lo).length() * room + top as f32 * 0.7).clamp(14.0, 58.0);
         let snap = self.cam.target.distance(self.goal.target) > 30.0;
         if snap {
             self.cam.target = self.goal.target;
