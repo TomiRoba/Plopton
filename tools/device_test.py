@@ -171,6 +171,13 @@ def play(d, _):
     x, y = int(d.w * .5), int(d.h * .47)
     shell(f"input swipe {x} {y} {x} {y} 1500")
     d.expect("Look around")
+    # A swipe to the right starts on the colours and still has to turn the town.
+    y = int(d.h * .4)
+    shell(f"input swipe {d.w * .06:.0f} {y} {d.w * .95:.0f} {y} 700")
+    d.expect("Tower")
+    d.shot("1-turned")
+    shell(f"input swipe {d.w * .95:.0f} {y} {d.w * .06:.0f} {y} 700")
+    time.sleep(1)
     d.press("Close")
     for x, y in [(.5, .5), (.5, .5), (.5, .49), (.62, .52), (.62, .52), (.42, .56), (.42, .55), (.55, .58)]:
         d.tap(d.w * x, d.h * y)

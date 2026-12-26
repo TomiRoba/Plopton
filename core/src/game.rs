@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 const FOV: f32 = 0.62;
 const TAP_SLOP_DP: f32 = 11.0;
 const HOLD_SECONDS: f32 = 0.38;
+/// A finger that went further than this is a slow drag, not a long press.
+const HOLD_SLOP_DP: f32 = 5.0;
+/// Two fingers moving the view always turn a bit, only a clear twist counts.
+const TWIST_SLOP: f32 = 0.16;
 /// How far a roof reaches above its block, for picking.
 const ROOF_PICK: f32 = 0.3;
 
@@ -46,6 +50,8 @@ enum Gesture {
     Press,
     Orbit,
     Pinch,
+    /// One finger left after a pinch, may go on as a drag.
+    Rest,
     /// Ignore everything until all fingers are up.
     Done,
 }
@@ -122,6 +128,8 @@ pub struct Game {
     cam: Camera,
     goal: Camera,
     spin: Vec2,
+    /// Angle between two fingers since they touched.
+    twist: f32,
     pointers: Vec<Pointer>,
     gesture: Gesture,
     cursor: Option<(Target, f32)>,
@@ -175,6 +183,7 @@ impl Game {
             cam: Camera { dist: 26.0, pitch: 0.35, yaw: 0.2, ..cam },
             goal: cam,
             spin: Vec2::ZERO,
+            twist: 0.0,
             pointers: Vec::new(),
             gesture: Gesture::None,
             cursor: None,
@@ -558,6 +567,7 @@ impl Game {
     pub fn touch_down(&mut self, id: i32, x: f32, y: f32) {
         self.idle = 0.0;
         self.spin = Vec2::ZERO;
+        self.twist = 0.0;
         let pos = vec2(x, y);
         self.pointers.retain(|p| p.id != id);
         self.pointers.push(Pointer { id, pos, start: pos, age: 0.0 });
@@ -585,7 +595,7 @@ impl Game {
         self.idle = 0.0;
         self.pointers[i].pos = pos;
         let d = (pos - old) / self.density;
-        if self.gesture == Gesture::Press && pos.distance(self.pointers[i].start) > TAP_SLOP_DP * self.density {
+        if matches!(self.gesture, Gesture::Press | Gesture::Rest) && pos.distance(self.pointers[i].start) > TAP_SLOP_DP * self.density {
             self.gesture = Gesture::Orbit;
             self.cursor = None;
         }
@@ -602,7 +612,12 @@ impl Game {
                 let (a, b) = (old - o, pos - o);
                 if a.length() > 1.0 && b.length() > 1.0 {
                     self.zoom(a.length() / b.length());
-                    self.goal.yaw += a.angle_to(b);
+                    let turn = a.angle_to(b);
+                    if self.twist.abs() > TWIST_SLOP {
+                        self.goal.yaw += turn;
+                    } else {
+                        self.twist += turn;
+                    }
                 }
                 self.pan(d * 0.5);
             }
@@ -617,7 +632,14 @@ impl Game {
         if self.gesture == Gesture::Press && !cancelled {
             self.tap(p.pos);
         }
-        self.gesture = if self.pointers.is_empty() { Gesture::None } else { Gesture::Done };
+        self.gesture = match self.pointers.as_mut_slice() {
+            [] => Gesture::None,
+            [last] if self.gesture == Gesture::Pinch => {
+                last.start = last.pos;
+                Gesture::Rest
+            }
+            _ => Gesture::Done,
+        };
     }
 
     /// Builds or removes a block at a screen position.
@@ -752,7 +774,9 @@ impl Game {
 
         if self.gesture == Gesture::Press {
             let p = &mut self.pointers[0];
-            p.age += passed;
+            if p.pos.distance(p.start) < HOLD_SLOP_DP * self.density {
+                p.age += passed;
+            }
             if p.age > HOLD_SECONDS {
                 let pos = p.pos;
                 self.gesture = Gesture::Done;
@@ -960,6 +984,54 @@ mod tests {
         g.touch_up(1, false);
         assert_eq!(g.blocks(), 1);
         assert!(g.take_unsaved() && !g.take_unsaved());
+    }
+
+    #[test]
+    fn drags_turn_the_view_both_ways() {
+        let turn = |dx: f32, slow: bool| {
+            let mut g = Game::new();
+            g.resize(1080, 2000);
+            g.set_density(3.0);
+            g.frame(0.016);
+            g.tap(vec2(540.0, 1000.0));
+            let yaw = g.goal.yaw;
+            g.touch_down(1, 540.0, 1000.0);
+            for i in 1..=20 {
+                g.touch_move(1, 540.0 + dx * i as f32 / 20.0, 1000.0);
+                // A slow start must not count as a long press.
+                (0..if slow { 6 } else { 1 }).for_each(|_| g.frame(0.016));
+            }
+            assert_eq!(g.blocks(), 1);
+            g.goal.yaw - yaw
+        };
+        for slow in [false, true] {
+            let (right, left) = (turn(300.0, slow), turn(-300.0, slow));
+            assert!(right < -0.6 && (right + left).abs() < 1e-3, "{right} {left}");
+        }
+    }
+
+    #[test]
+    fn two_fingers_move_without_turning() {
+        let mut g = Game::new();
+        g.resize(1080, 2000);
+        g.set_density(3.0);
+        let start = g.goal;
+        g.touch_down(1, 300.0, 1000.0);
+        g.touch_down(2, 700.0, 1000.0);
+        for i in 1..=20 {
+            let x = i as f32 * 10.0;
+            g.touch_move(1, 300.0 + x, 1000.0);
+            g.touch_move(2, 700.0 + x, 1000.0 + x * 0.2);
+        }
+        assert_eq!(g.goal.yaw, start.yaw);
+        assert!(g.goal.target.distance(start.target) > 1.0);
+        // The finger that stays goes on turning the view, and never builds.
+        g.touch_up(2, false);
+        g.touch_move(1, 800.0, 1000.0);
+        g.touch_move(1, 900.0, 1000.0);
+        assert!(g.goal.yaw < start.yaw - 0.2);
+        g.touch_up(1, false);
+        assert_eq!(g.blocks(), 0);
     }
 
     /// Following the glowing block teaches everything, starting on empty water.

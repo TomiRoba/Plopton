@@ -14,6 +14,9 @@ import android.view.View;
 final class PaletteView extends View {
     interface Listener {
         void onColor(int index);
+
+        /** A sideways swipe that began on the colours belongs to the town. */
+        void onDrag(MotionEvent e);
     }
 
     private final int[] colors;
@@ -22,6 +25,10 @@ final class PaletteView extends View {
     private final Path shape = new Path();
     private final float[] grow;
     private int selected;
+
+    private static final int IDLE = 0, WAITING = 1, CHOOSING = 2, DRAGGING = 3;
+    private int mode = IDLE;
+    private MotionEvent down;
 
     PaletteView(Context c, int[] colors, int selected, Listener l) {
         super(c);
@@ -127,15 +134,49 @@ final class PaletteView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
-            int i = Math.max(0, Math.min(grow.length - 1, (int) ((e.getY() - margin()) * grow.length / (getHeight() - 2 * margin()))));
-            if (i != selected) {
-                select(i);
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                listener.onColor(i);
-            }
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                forget();
+                down = MotionEvent.obtain(e);
+                mode = WAITING;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (mode == WAITING) {
+                    float dx = Math.abs(e.getX() - down.getX()), dy = Math.abs(e.getY() - down.getY());
+                    if (Math.max(dx, dy) < 8 * getResources().getDisplayMetrics().density) break;
+                    mode = dx > dy ? DRAGGING : CHOOSING;
+                    if (mode == DRAGGING) listener.onDrag(down);
+                }
+                if (mode == DRAGGING) listener.onDrag(e);
+                if (mode == CHOOSING) choose(e.getY());
+                break;
+            case MotionEvent.ACTION_UP:
+                if (mode == DRAGGING) listener.onDrag(e);
+                if (mode == WAITING) choose(e.getY());
+                forget();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                if (mode == DRAGGING) listener.onDrag(e);
+                forget();
+                break;
+            default:
+                if (mode == DRAGGING) listener.onDrag(e);
+                break;
         }
         return true;
+    }
+
+    private void forget() {
+        if (down != null) down.recycle();
+        down = null;
+        mode = IDLE;
+    }
+
+    private void choose(float y) {
+        int i = Math.max(0, Math.min(grow.length - 1, (int) ((y - margin()) * grow.length / (getHeight() - 2 * margin()))));
+        if (i == selected) return;
+        select(i);
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        listener.onColor(i);
     }
 }

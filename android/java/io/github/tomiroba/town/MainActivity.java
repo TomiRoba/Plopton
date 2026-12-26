@@ -23,6 +23,7 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -36,6 +37,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.OutputStream;
+import java.util.Collections;
 import java.util.Locale;
 
 public final class MainActivity extends Activity implements GameView.Listener {
@@ -112,6 +114,9 @@ public final class MainActivity extends Activity implements GameView.Listener {
         curtain.setBackgroundColor(getResources().getColor(R.color.sky));
         root.addView(curtain);
         setContentView(root);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) guardEdges();
+        });
         fullscreen();
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             applyInsets(insets);
@@ -193,6 +198,13 @@ public final class MainActivity extends Activity implements GameView.Listener {
         }
     }
 
+    /** Swipes from the edges turn the town. They mean "back" only while a panel is open. */
+    private void guardEdges() {
+        if (Build.VERSION.SDK_INT < 29) return;
+        Rect all = new Rect(0, 0, root.getWidth(), root.getHeight());
+        root.setSystemGestureExclusionRects(sheet == null ? Collections.singletonList(all) : Collections.emptyList());
+    }
+
     /** Keeps the buttons away from the camera hole. */
     private void applyInsets(WindowInsets insets) {
         if (Build.VERSION.SDK_INT < 28) return;
@@ -205,12 +217,23 @@ public final class MainActivity extends Activity implements GameView.Listener {
 
     private void buildHud() {
         int wrap = ViewGroup.LayoutParams.WRAP_CONTENT, fill = ViewGroup.LayoutParams.MATCH_PARENT;
-        palette = new PaletteView(this, Native.palette(), prefs.getInt("color", 0), index -> {
-            prefs.edit().putInt("color", index).apply();
-            erasing = false;
-            tintEraser();
-            sound.click();
-            game.run(() -> Native.color(index));
+        palette = new PaletteView(this, Native.palette(), prefs.getInt("color", 0), new PaletteView.Listener() {
+            @Override
+            public void onColor(int index) {
+                prefs.edit().putInt("color", index).apply();
+                erasing = false;
+                tintEraser();
+                sound.click();
+                game.run(() -> Native.color(index));
+            }
+
+            @Override
+            public void onDrag(MotionEvent e) {
+                MotionEvent copy = MotionEvent.obtain(e);
+                copy.offsetLocation(palette.getLeft() + hud.getLeft(), palette.getTop() + hud.getTop());
+                game.onTouchEvent(copy);
+                copy.recycle();
+            }
         });
         hud.addView(palette, paletteSize());
 
@@ -336,6 +359,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         scroll.setTranslationX(width);
         scroll.animate().translationX(0).setDuration(300).setInterpolator(new DecelerateInterpolator(2.4f)).withLayer();
         sheet = scroll;
+        guardEdges();
         sound.click();
         return list;
     }
@@ -344,6 +368,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         if (sheet == null) return;
         final View s = sheet, dim = scrim;
         sheet = null;
+        guardEdges();
         scrim = null;
         dim.setClickable(false);
         dim.animate().alpha(0).setDuration(200).withEndAction(() -> root.removeView(dim));
@@ -355,6 +380,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         root.removeView(sheet);
         root.removeView(scrim);
         sheet = null;
+        guardEdges();
     }
 
     private void openSettings() {
