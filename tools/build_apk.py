@@ -5,7 +5,7 @@ Needs Rust with the Android targets, a JDK, and the Android SDK with
 platform 36, build-tools 36 and an NDK (found through ANDROID_HOME).
 
     python tools/build_apk.py                      debug key, arm64 + arm32 + x86_64
-    python tools/build_apk.py --release            signed with signing/release.properties
+    python tools/build_apk.py --release            signed with ~/.android/skerry.properties
     python tools/build_apk.py --abi arm64-v8a      only one ABI, for quick tests
 """
 
@@ -29,6 +29,7 @@ ABIS = {
     "x86_64": ("x86_64-linux-android", "x86_64-linux-android"),
 }
 WINDOWS = os.name == "nt"
+KEY = Path.home() / ".android/skerry.properties"
 
 
 def run(*cmd, **kw):
@@ -107,11 +108,10 @@ def signing(args):
                 "-alias", "androiddebugkey", "-dname", "CN=Android Debug,O=Android,C=US",
                 "-keyalg", "RSA", "-validity", "10000")
         return store, "androiddebugkey", "android"
-    file = ROOT / "signing/release.properties"
-    if not file.exists():
-        sys.exit(f"{file} is missing, see README")
-    p = dict(l.split("=", 1) for l in file.read_text("utf-8").splitlines() if "=" in l)
-    return ROOT / "signing" / p["store"], p["alias"], p["password"]
+    if not KEY.exists():
+        sys.exit(f"{KEY} is missing, see README")
+    p = dict(l.strip().split("=", 1) for l in KEY.read_text("utf-8").splitlines() if "=" in l)
+    return KEY.parent / p["storeFile"], p["keyAlias"], p["storePassword"]
 
 
 def main():

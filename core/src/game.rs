@@ -872,3 +872,33 @@ mod tests {
         assert_eq!(g.blocks(), n);
     }
 }
+
+#[cfg(test)]
+mod speed {
+    use super::*;
+
+    /// `cargo test --release -p town-core speed -- --ignored --nocapture`
+    #[test]
+    #[ignore = "prints timings"]
+    fn meshing() {
+        let mut g = Game::new();
+        g.surprise(4);
+        let mut times: Vec<(f32, usize, usize)> = (0..g.grid.chunk_cells.len())
+            .map(|k| {
+                let s = Instant::now();
+                let m = build_chunk(&g.grid, &g.town, k);
+                (s.elapsed().as_secs_f32() * 1e3, m.base.vertices(), m.detail.vertices())
+            })
+            .collect();
+        times.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!("slowest chunks (ms, base, detail): {:?}", &times[..5]);
+        let s = Instant::now();
+        for _ in 0..50 {
+            g.town.update_gardens(&g.grid);
+        }
+        println!("gardens: {:.3} ms", s.elapsed().as_secs_f32() * 1e3 / 50.0);
+        let s = Instant::now();
+        Grid::new();
+        println!("grid: {:.1} ms", s.elapsed().as_secs_f32() * 1e3);
+    }
+}

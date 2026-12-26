@@ -144,7 +144,6 @@ impl Fx {
     }
 
     /// `right` and `up` are the axes of the view, so that particles face the camera.
-    #[allow(clippy::too_many_arguments)]
     pub fn update(&mut self, dt: f32, time: f32, perches: &[Vec3], chimneys: &[Vec3], birds: usize, right: Vec3, up: Vec3) {
         // Particles
         for p in &mut self.particles {

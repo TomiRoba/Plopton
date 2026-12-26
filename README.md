@@ -60,7 +60,8 @@ cargo test -p town-core
 ```
 
 Releases are signed with a private key. `tools/build_apk.py --release` reads
-`signing/release.properties` with the lines `store=`, `alias=` and `password=`.
+`~/.android/skerry.properties` with the lines `storeFile=`, `storePassword=` and
+`keyAlias=`; the key store lies in the same folder.
 Updates only install over an app signed with the same key.
 
 ## Code

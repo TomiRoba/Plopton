@@ -8,3 +8,9 @@ description = "Platform independent simulation, meshing and rendering of the tow
 [dependencies]
 glam = "0.29"
 glow = "0.16"
+
+[lints.clippy]
+# Index loops and plain modulo read better in geometry code.
+needless_range_loop = "allow"
+manual_is_multiple_of = "allow"
+too_many_arguments = "allow"

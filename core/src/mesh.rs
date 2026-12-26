@@ -88,7 +88,7 @@ pub struct Layer {
 
 impl Layer {
     fn room(&mut self, n: usize) -> &mut (Vec<Vertex>, Vec<u16>) {
-        if self.parts.last().map_or(true, |p| p.0.len() + n > 65_535) {
+        if self.parts.last().is_none_or(|p| p.0.len() + n > 65_535) {
             self.parts.push(Default::default());
         }
         self.parts.last_mut().unwrap()
