@@ -11,6 +11,7 @@
     <application
         android:allowBackup="true"
         android:appCategory="game"
+        android:enableOnBackInvokedCallback="false"
         android:extractNativeLibs="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

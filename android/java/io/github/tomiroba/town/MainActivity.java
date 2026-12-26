@@ -55,7 +55,9 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private FrameLayout root, hud;
     private PaletteView palette;
     private ImageView undo, redo, eraser, show;
-    private View curtain, sheet, scrim;
+    private View curtain;
+    private Panel sheet;
+    private ScrollView sheetScroll;
     private Coach coach;
     private Updater updater;
     private UpdateScreen updateScreen;
@@ -90,6 +92,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         towns = new Towns(this, prefs);
         sound = new Sound(this, prefs);
         ui = new Ui(this);
+        Ui.theme(prefs.getInt("theme", 0));
         town = towns.current();
 
         int tier = prefs.getInt("quality", -1);
@@ -263,7 +266,8 @@ public final class MainActivity extends Activity implements GameView.Listener {
         show.setVisibility(View.GONE);
         FrameLayout.LayoutParams s = new FrameLayout.LayoutParams(ui.dp(46), ui.dp(46), Gravity.TOP | Gravity.RIGHT);
         s.setMargins(0, ui.dp(13), ui.dp(13), 0);
-        root.addView(show, s);
+        // Below the curtain, also when a new theme builds it again.
+        root.addView(show, 2, s);
 
         coach = new Coach(this, ui, new Coach.Listener() {
             @Override
@@ -308,7 +312,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
     }
 
     private void tintEraser() {
-        eraser.setBackground(ui.touchable(erasing ? Ui.ACCENT : 0xF2FBF6EC, 24));
+        eraser.setBackground(ui.touchable(erasing ? Ui.ACCENT : Ui.fade(Ui.PAPER, 0xF2), 24));
         eraser.setColorFilter(erasing ? 0xFFFFFFFF : Ui.INK);
     }
 
@@ -328,6 +332,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
     }
 
     private LinearLayout openSheet(int title) {
+        return openSheet(title, true);
+    }
+
+    private LinearLayout openSheet(int title, boolean animated) {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(28));
@@ -347,48 +355,71 @@ public final class MainActivity extends Activity implements GameView.Listener {
         scroll.addView(list);
 
         removeSheet();
-        scrim = new View(this);
-        scrim.setBackgroundColor(0x55203040);
-        scrim.setOnClickListener(v -> closeSheet());
-        scrim.setAlpha(0);
-        scrim.animate().alpha(1).setDuration(220);
-        root.addView(scrim);
         int screen = getResources().getDisplayMetrics().widthPixels;
         int width = Math.min(ui.dp(360), screen * 88 / 100) + hud.getPaddingRight();
-        root.addView(scroll, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
-        scroll.setTranslationX(width);
-        scroll.animate().translationX(0).setDuration(300).setInterpolator(new DecelerateInterpolator(2.4f)).withLayer();
-        sheet = scroll;
+        sheetScroll = scroll;
+        sheet = new Panel(this, scroll, width, this::closeSheet);
+        root.addView(sheet);
         guardEdges();
-        sound.click();
+        if (animated) {
+            sheet.enter();
+            sound.click();
+        }
         return list;
     }
 
     private void closeSheet() {
         if (sheet == null) return;
-        final View s = sheet, dim = scrim;
+        sheet.leave();
         sheet = null;
         guardEdges();
-        scrim = null;
-        dim.setClickable(false);
-        dim.animate().alpha(0).setDuration(200).withEndAction(() -> root.removeView(dim));
-        s.animate().translationX(s.getWidth()).setDuration(220).withLayer().withEndAction(() -> root.removeView(s));
     }
 
     private void removeSheet() {
         if (sheet == null) return;
         root.removeView(sheet);
-        root.removeView(scrim);
         sheet = null;
         guardEdges();
     }
 
+    /** Builds the interface again in new colours, the town goes on and the settings stay open. */
+    private void changeTheme(int index) {
+        prefs.edit().putInt("theme", index).apply();
+        Ui.theme(index);
+        sound.click();
+        final int scrolled = sheetScroll.getScrollY();
+        int lesson = coach.lesson();
+        boolean single = coach.single(), canUndo = undo.isEnabled(), canRedo = redo.isEnabled();
+        coach.release();
+        View old = hud;
+        root.removeView(old);
+        root.removeView(show);
+        hud = new FrameLayout(this);
+        hud.setPadding(old.getPaddingLeft(), old.getPaddingTop(), old.getPaddingRight(), old.getPaddingBottom());
+        root.addView(hud, 1);
+        buildHud();
+        onStateChanged(canUndo, canRedo);
+        tintEraser();
+        if (erasing) palette.select(-1);
+        if (lesson >= 0) coach.start(prefs.getInt("known", 0), lesson, single);
+        openSettings(false);
+        final ScrollView s = sheetScroll;
+        s.post(() -> s.scrollTo(0, scrolled));
+    }
+
     private void openSettings() {
-        LinearLayout l = openSheet(R.string.settings);
+        openSettings(true);
+    }
+
+    private void openSettings(boolean animated) {
+        LinearLayout l = openSheet(R.string.settings, animated);
         l.addView(ui.slider(R.string.time_of_day, prefs.getInt("day", 42), v -> {
             prefs.edit().putInt("day", v).apply();
             game.run(() -> Native.day(v / 100f, false));
         }));
+
+        l.addView(ui.heading(R.string.theme));
+        l.addView(ui.themes(getResources().getStringArray(R.array.theme_names), prefs.getInt("theme", 0), this::changeTheme));
 
         l.addView(ui.heading(R.string.sound));
         l.addView(ui.slider(R.string.effects, prefs.getInt("sound", 80), v -> {
@@ -424,12 +455,16 @@ public final class MainActivity extends Activity implements GameView.Listener {
         String[] names = new String[QUALITY.length];
         for (int i = 0; i < names.length; i++) names[i] = getString(QUALITY[i]);
         final int now = prefs.getInt("quality", -1) + 1;
-        new AlertDialog.Builder(this).setTitle(R.string.quality).setSingleChoiceItems(names, now, (d, i) -> {
+        dialog().setTitle(R.string.quality).setSingleChoiceItems(names, now, (d, i) -> {
             d.dismiss();
             prefs.edit().putInt("quality", i - 1).putInt("step", 1).apply();
             game.run(() -> Native.quality(i - 1, 1));
             openSettings();
         }).show();
+    }
+
+    private AlertDialog.Builder dialog() {
+        return new AlertDialog.Builder(this, Ui.night() ? R.style.NightDialog : R.style.PaperDialog);
     }
 
     private String languageName(String tag) {
@@ -446,7 +481,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
             names[i] = languageName(LANGUAGES[i]);
             if (LANGUAGES[i].equals(prefs.getString("lang", ""))) now = i;
         }
-        new AlertDialog.Builder(this).setTitle(R.string.language).setSingleChoiceItems(names, now, (d, i) -> {
+        dialog().setTitle(R.string.language).setSingleChoiceItems(names, now, (d, i) -> {
             d.dismiss();
             prefs.edit().putString("lang", LANGUAGES[i]).apply();
             recreate();
@@ -562,7 +597,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         });
         f.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (!open) {
-            ImageView x = ui.round(R.drawable.ic_close, R.string.delete, b -> new AlertDialog.Builder(this)
+            ImageView x = ui.round(R.drawable.ic_close, R.string.delete, b -> dialog()
                     .setMessage(R.string.delete_question)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.delete, (d, i) -> {

@@ -79,4 +79,13 @@
         <item>低い家の2方向を高くすると、その屋根がテラスになることがあります。</item>
         <item>空き地を家でぐるりと囲むと、中に庭が育ちます。</item>
     </string-array>
+    <string name="theme">テーマ</string>
+    <string-array name="theme_names">
+        <item>紙</item>
+        <item>夜</item>
+        <item>海</item>
+        <item>花</item>
+        <item>草原</item>
+        <item>夕暮れ</item>
+    </string-array>
 </resources>

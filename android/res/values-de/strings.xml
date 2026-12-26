@@ -79,4 +79,13 @@
         <item>Baue an zwei Seiten eines niedrigen Hauses höher. Sein Dach kann zur Terrasse werden.</item>
         <item>Schließe einen Ring aus Häusern um eine freie Stelle, dann wächst innen ein Garten.</item>
     </string-array>
+    <string name="theme">Design</string>
+    <string-array name="theme_names">
+        <item>Papier</item>
+        <item>Nacht</item>
+        <item>Meer</item>
+        <item>Blüte</item>
+        <item>Wiese</item>
+        <item>Dämmerung</item>
+    </string-array>
 </resources>

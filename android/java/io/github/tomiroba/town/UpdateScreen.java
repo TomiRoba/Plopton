@@ -30,9 +30,9 @@ final class UpdateScreen extends FrameLayout {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        title = ui.text(c.getString(R.string.update_title, version), 24, Ui.INK, true);
+        title = ui.text(c.getString(R.string.update_title, version), 24, Ui.DARK, true);
         title.setGravity(Gravity.CENTER);
-        status = ui.text(c.getString(R.string.update_loading, 0), 16, Ui.INK, false);
+        status = ui.text(c.getString(R.string.update_loading, 0), 16, Ui.DARK, false);
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, ui.dp(8), 0, 0);
         box.addView(title);

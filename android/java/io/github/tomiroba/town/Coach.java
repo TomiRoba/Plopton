@@ -51,7 +51,7 @@ final class Coach extends FrameLayout {
         card = new LinearLayout(c);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(ui.dp(10), ui.dp(10), ui.dp(4), ui.dp(10));
-        card.setBackground(Ui.shape(0xF7FBF6EC, ui.dp(20)));
+        card.setBackground(Ui.shape(Ui.fade(Ui.PAPER, 0xF7), ui.dp(20)));
         card.setElevation(ui.dp(4));
         // Taps on the card must not build something behind it.
         card.setClickable(true);

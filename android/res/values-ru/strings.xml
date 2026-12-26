@@ -79,4 +79,13 @@
         <item>Постройте выше с двух сторон от низкого дома. Его крыша может стать террасой.</item>
         <item>Замкните кольцо домов вокруг пустого места, и внутри вырастет сад.</item>
     </string-array>
+    <string name="theme">Тема</string>
+    <string-array name="theme_names">
+        <item>Бумага</item>
+        <item>Ночь</item>
+        <item>Море</item>
+        <item>Цветение</item>
+        <item>Луг</item>
+        <item>Сумерки</item>
+    </string-array>
 </resources>

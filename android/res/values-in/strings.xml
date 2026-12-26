@@ -79,4 +79,13 @@
         <item>Bangun lebih tinggi di dua sisi rumah rendah. Atapnya bisa menjadi teras.</item>
         <item>Tutup lingkaran rumah di sekitar tempat kosong dan taman tumbuh di dalamnya.</item>
     </string-array>
+    <string name="theme">Tema</string>
+    <string-array name="theme_names">
+        <item>Kertas</item>
+        <item>Malam</item>
+        <item>Laut</item>
+        <item>Bunga</item>
+        <item>Padang rumput</item>
+        <item>Senja</item>
+    </string-array>
 </resources>

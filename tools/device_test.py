@@ -205,7 +205,25 @@ def play(d, _):
     d.press("Close")
     d.open("Settings", "Time of day")
     d.shot("3-settings")
-    d.press("Close")
+    # A slider keeps sideways moves, everywhere else they close the panel.
+    x, y = next((x, y) for text, x, y in d.nodes() if text == "Effects")
+    y += 38 * d.density
+    shell(f"input swipe {d.w * .4:.0f} {y:.0f} {d.w * .9:.0f} {y:.0f} 400")
+    d.expect("Time of day")
+    for name in ("Dusk", "Sea", "Night"):
+        d.press(name)
+        d.shot(f"3-theme-{name.lower()}")
+    y = next(y for text, _, y in d.nodes() if text == "Time of day")
+    for a, b in ((.35, .95), (.9, .3)):
+        shell(f"input swipe {d.w * a:.0f} {y:.0f} {d.w * b:.0f} {y:.0f} 300")
+        time.sleep(1)
+        if any(text == "Time of day" for text, _, _ in d.nodes()):
+            d.shot("failed")
+            sys.exit("A swipe did not close the settings")
+        d.open("Settings", "Time of day")
+    shell("input keyevent 4")
+    time.sleep(1)
+    d.shot("3-night")
     d.open("Towns", "New town")
     d.shot("4-towns")
     d.press("Surprise me")
@@ -228,7 +246,7 @@ def play(d, _):
     d.press("Undo")
     d.shot("8-tools")
     d.open("Settings", "Time of day")
-    shell(f"input swipe {d.w * .6:.0f} {d.h * .8:.0f} {d.w * .6:.0f} {d.h * .3:.0f} 500")
+    shell(f"input swipe {d.w * .6:.0f} {d.h * .8:.0f} {d.w * .6:.0f} {d.h * .2:.0f} 500")
     time.sleep(2)
     d.open("Language", "English")
     # Android 5 cannot print other alphabets, so find Russian by its place below English.

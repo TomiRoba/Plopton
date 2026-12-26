@@ -79,4 +79,13 @@
         <item>Alçak bir evin iki yanını daha yüksek yap. Çatısı terasa dönüşebilir.</item>
         <item>Boş bir yerin çevresini evlerle kapat, içinde bir bahçe büyür.</item>
     </string-array>
+    <string name="theme">Tema</string>
+    <string-array name="theme_names">
+        <item>Kâğıt</item>
+        <item>Gece</item>
+        <item>Deniz</item>
+        <item>Çiçek</item>
+        <item>Çayır</item>
+        <item>Alacakaranlık</item>
+    </string-array>
 </resources>

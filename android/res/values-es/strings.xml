@@ -79,4 +79,13 @@
         <item>Construye más alto a dos lados de una casa baja. Su tejado puede convertirse en terraza.</item>
         <item>Cierra un anillo de casas alrededor de un hueco y dentro crecerá un jardín.</item>
     </string-array>
+    <string name="theme">Tema</string>
+    <string-array name="theme_names">
+        <item>Papel</item>
+        <item>Noche</item>
+        <item>Mar</item>
+        <item>Flores</item>
+        <item>Prado</item>
+        <item>Crepúsculo</item>
+    </string-array>
 </resources>

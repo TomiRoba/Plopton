@@ -79,4 +79,13 @@
         <item>낮은 집의 두 면을 더 높게 지으세요. 그 지붕이 테라스가 될 수 있어요.</item>
         <item>빈 곳을 집으로 빙 둘러싸면 안에 정원이 자라요.</item>
     </string-array>
+    <string name="theme">테마</string>
+    <string-array name="theme_names">
+        <item>종이</item>
+        <item>밤</item>
+        <item>바다</item>
+        <item>꽃</item>
+        <item>초원</item>
+        <item>황혼</item>
+    </string-array>
 </resources>

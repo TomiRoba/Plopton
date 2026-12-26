@@ -79,4 +79,13 @@
         <item>Costruisci più in alto su due lati di una casa bassa. Il suo tetto può diventare una terrazza.</item>
         <item>Chiudi un anello di case attorno a uno spazio vuoto e dentro crescerà un giardino.</item>
     </string-array>
+    <string name="theme">Tema</string>
+    <string-array name="theme_names">
+        <item>Carta</item>
+        <item>Notte</item>
+        <item>Mare</item>
+        <item>Fiori</item>
+        <item>Prato</item>
+        <item>Crepuscolo</item>
+    </string-array>
 </resources>

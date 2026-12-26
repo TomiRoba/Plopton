@@ -79,4 +79,13 @@
         <item>Побудуйте вище з двох боків від низького будинку. Його дах може стати терасою.</item>
         <item>Замкніть кільце будинків навколо порожнього місця, і всередині виросте сад.</item>
     </string-array>
+    <string name="theme">Тема</string>
+    <string-array name="theme_names">
+        <item>Папір</item>
+        <item>Ніч</item>
+        <item>Море</item>
+        <item>Цвітіння</item>
+        <item>Луг</item>
+        <item>Сутінки</item>
+    </string-array>
 </resources>

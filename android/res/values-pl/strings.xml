@@ -79,4 +79,13 @@
         <item>Zbuduj wyżej z dwóch stron niskiego domu. Jego dach może stać się tarasem.</item>
         <item>Zamknij pierścień domów wokół pustego miejsca, a w środku wyrośnie ogród.</item>
     </string-array>
+    <string name="theme">Motyw</string>
+    <string-array name="theme_names">
+        <item>Papier</item>
+        <item>Noc</item>
+        <item>Morze</item>
+        <item>Kwiaty</item>
+        <item>Łąka</item>
+        <item>Zmierzch</item>
+    </string-array>
 </resources>

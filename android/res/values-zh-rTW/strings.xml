@@ -79,4 +79,13 @@
         <item>在矮房子的兩側蓋得更高，它的屋頂可能會變成露臺。</item>
         <item>用房子把一塊空地圍起來，裡面就會長出花園。</item>
     </string-array>
+    <string name="theme">主題</string>
+    <string-array name="theme_names">
+        <item>紙張</item>
+        <item>夜晚</item>
+        <item>大海</item>
+        <item>花朵</item>
+        <item>草地</item>
+        <item>黃昏</item>
+    </string-array>
 </resources>

@@ -79,4 +79,13 @@
         <item>नीचे घर के दो ओर ऊँचा बनाएँ। उसकी छत खुला आँगन बन सकती है।</item>
         <item>खाली जगह के चारों ओर घरों का घेरा बनाएँ और अंदर बगीचा उग आएगा।</item>
     </string-array>
+    <string name="theme">थीम</string>
+    <string-array name="theme_names">
+        <item>काग़ज़</item>
+        <item>रात</item>
+        <item>समुद्र</item>
+        <item>फूल</item>
+        <item>घास का मैदान</item>
+        <item>सांझ</item>
+    </string-array>
 </resources>

@@ -79,4 +79,13 @@
         <item>Build higher on two sides of a low house. Its roof can become a terrace.</item>
         <item>Close a ring of houses around an empty spot and a garden grows inside.</item>
     </string-array>
+    <string name="theme">Theme</string>
+    <string-array name="theme_names">
+        <item>Paper</item>
+        <item>Night</item>
+        <item>Sea</item>
+        <item>Blossom</item>
+        <item>Meadow</item>
+        <item>Dusk</item>
+    </string-array>
 </resources>

@@ -79,4 +79,13 @@
         <item>Construisez plus haut sur deux côtés d’une maison basse. Son toit peut devenir une terrasse.</item>
         <item>Fermez un anneau de maisons autour d’un espace vide et un jardin y pousse.</item>
     </string-array>
+    <string name="theme">Thème</string>
+    <string-array name="theme_names">
+        <item>Papier</item>
+        <item>Nuit</item>
+        <item>Mer</item>
+        <item>Fleurs</item>
+        <item>Prairie</item>
+        <item>Crépuscule</item>
+    </string-array>
 </resources>
