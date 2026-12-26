@@ -29,7 +29,7 @@ impl Quality {
     pub fn tier(t: u8) -> Quality {
         match t {
             0 => Quality { shadow_size: 0, soft_shadows: false, reflections: false, patterns: false, detail: 9.0 },
-            1 => Quality { shadow_size: 512, soft_shadows: false, reflections: false, patterns: true, detail: 13.0 },
+            1 => Quality { shadow_size: 512, soft_shadows: false, reflections: false, patterns: true, detail: 10.0 },
             2 => Quality { shadow_size: 1024, soft_shadows: true, reflections: true, patterns: true, detail: 22.0 },
             _ => Quality { shadow_size: 2048, soft_shadows: true, reflections: true, patterns: true, detail: 40.0 },
         }
