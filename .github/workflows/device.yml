@@ -40,6 +40,8 @@ jobs:
         api: [21, 34]
         part: [play, update]
     env:
+      # avdmanager and the emulator disagree about the default folder.
+      ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-${{ matrix.api }};default;x86_64
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +57,7 @@ jobs:
       - name: Create device
         timeout-minutes: 1
         run: |
+          mkdir -p $ANDROID_AVD_HOME
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d "Nexus 5"
           adb start-server < /dev/null > /dev/null 2>&1
       - name: Boot
@@ -62,8 +65,10 @@ jobs:
         run: |
           nohup $ANDROID_HOME/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 2048 -cores 4 < /dev/null > emulator.log 2>&1 &
+          EMULATOR=$!
           for i in $(seq 120); do
             [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 $EMULATOR || { cat emulator.log; exit 1; }
             sleep 2
           done
           tail -5 emulator.log; adb devices
