@@ -4,6 +4,7 @@
 //! town-desktop                     interactive window
 //! town-desktop --shot out.png ...  render one picture and quit
 //!   --seed 4  --day 0.42  --view yaw,pitch,dist  --size 1080x1920
+//!   --tap x,y --after 5  build a block and stop some frames later
 //!   --quality 0..3  --frames 90  --code <shared town>  --empty
 //! ```
 
@@ -54,6 +55,14 @@ impl App {
         let start = Instant::now();
         for _ in 0..frames {
             self.game.frame(1.0 / 60.0);
+        }
+        if let Some((x, y)) = self.arg("--tap").and_then(|v| v.split_once(',')) {
+            let (x, y): (f32, f32) = (x.parse().expect("x"), y.parse().expect("y"));
+            self.game.touch_down(0, x, y);
+            self.game.touch_up(0, false);
+            for _ in 0..self.num("--after", 5) {
+                self.game.frame(1.0 / 60.0);
+            }
         }
         let (w, h, px) = self.game.pixels().expect("renderer");
         let per_frame = start.elapsed().as_secs_f32() * 1000.0 / frames as f32;
