@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Working title, change it here and in the README. -->
-    <string name="app_name" translatable="false">Skerry</string>
+    <string name="app_name" translatable="false">Plopton</string>
     <!-- Uses the id of the repository, so updates survive renaming it. -->
     <string name="update_url" translatable="false">https://api.github.com/repositories/1512395958/releases/latest</string>
-    <string name="source_url" translatable="false">https://github.com/TomiRoba/Skerry</string>
+    <string name="source_url" translatable="false">https://github.com/TomiRoba/Plopton</string>
     <!-- Only turned on by the update-url option of build_apk.py, to test updates against a local server. -->
     <bool name="insecure_updates">false</bool>
     <color name="sky">#FFE6F2F4</color>

@@ -132,7 +132,7 @@ def main():
     tools = newest(sdk / "build-tools")
     ndk = newest(sdk / "ndk")
     abis = args.abi or list(ABIS)
-    out = args.out or ROOT / "build" / f"Skerry-{version}{'' if args.release else '-debug'}.apk"
+    out = args.out or ROOT / "build" / f"Plopton-{version}{'' if args.release else '-debug'}.apk"
     out.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="town-") as tmp:

@@ -1,4 +1,4 @@
-# Skerry
+# Plopton
 
 *Working title.* A calm town building toy for Android. Tap the sea to raise an
 island, tap again to build a house, and watch blocks turn into towers, arches,
