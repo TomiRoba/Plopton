@@ -171,8 +171,12 @@ def main():
 
 
 def play(d, _):
-    d.start()
-    time.sleep(6)
+    # A burst of screenshots of the opening animation, taken on the device to be quick.
+    folder = "/data/local/tmp"
+    shell(f"am start -n {APP}/.MainActivity; for i in 0 1 2 3 4 5 6 7 8 9; do screencap -p {folder}/intro$i.png; done")
+    for i in range(10):
+        adb("pull", f"{folder}/intro{i}.png", d.out / f"0-intro-{i}.png")
+    time.sleep(4)
     d.shot("1-start")
     # The tutorial moves on when the player does what it asks for.
     d.press("Island", tries=8)

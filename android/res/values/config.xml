@@ -10,7 +10,8 @@
     <!-- Only turned on by the update-url option of build_apk.py, to test updates against a local server. -->
     <bool name="insecure_updates">false</bool>
     <color name="sky">#FFE6F2F4</color>
-    <style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <style name="Game" parent="GameBase" />
+    <style name="GameBase" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:colorAccent">#FFD9573F</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

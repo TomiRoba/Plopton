@@ -2,6 +2,7 @@ package io.github.tomiroba.town;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
@@ -56,6 +57,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private PaletteView palette;
     private ImageView undo, redo, eraser, show;
     private View curtain;
+    private Intro intro;
     private Panel sheet;
     private ScrollView sheetScroll;
     private Coach coach;
@@ -116,6 +118,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         curtain = new View(this);
         curtain.setBackgroundColor(getResources().getColor(R.color.sky));
         root.addView(curtain);
+        if (state == null && Intro.wanted(this)) playIntro();
         setContentView(root);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) guardEdges();
@@ -138,6 +141,39 @@ public final class MainActivity extends Activity implements GameView.Listener {
             prefs.edit().putString("version", version).apply();
             if (!before.equals(version)) toast(getString(R.string.updated_to, version));
             if (prefs.getBoolean("updates", true)) updater.start();
+        }
+    }
+
+    private void playIntro() {
+        curtain.setVisibility(View.GONE);
+        intro = new Intro(this, Build.VERSION.SDK_INT >= 31, () -> {
+            root.removeView(intro);
+            intro = null;
+        });
+        root.addView(intro);
+        if (Build.VERSION.SDK_INT >= 31) SystemSplash.handOver(this);
+    }
+
+    /** Android 12 and newer show the logo themselves, the intro takes over exactly there. */
+    @TargetApi(31)
+    private static final class SystemSplash {
+        static void handOver(MainActivity a) {
+            a.getSplashScreen().setOnExitAnimationListener(splash -> {
+                View icon = splash.getIconView();
+                if (a.intro != null) {
+                    if (icon == null || icon.getWidth() == 0) {
+                        a.intro.begin(0, 0, 0);
+                    } else {
+                        int[] at = new int[2], root = new int[2];
+                        icon.getLocationInWindow(at);
+                        a.root.getLocationInWindow(root);
+                        a.intro.begin(icon.getWidth(),
+                                at[0] - root[0] + (icon.getWidth() - a.root.getWidth()) / 2f,
+                                at[1] - root[1] + (icon.getHeight() - a.root.getHeight()) / 2f);
+                    }
+                }
+                splash.remove();
+            });
         }
     }
 
@@ -731,7 +767,8 @@ public final class MainActivity extends Activity implements GameView.Listener {
 
     @Override
     public void onFirstFrame() {
-        curtain.animate().alpha(0).setDuration(700).withEndAction(() -> curtain.setVisibility(View.GONE));
+        if (intro != null) intro.ready();
+        else curtain.animate().alpha(0).setDuration(700).withEndAction(() -> curtain.setVisibility(View.GONE));
     }
 
     private void toast(String s) {
