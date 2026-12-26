@@ -79,6 +79,7 @@ def build_java(sdk, tools, work, args, version, code):
         config = res / "values/config.xml"
         c = config.read_text("utf-8")
         c = re.sub(r'(name="update_url"[^>]*>)[^<]*', lambda m: m[1] + args.update_url, c)
+        c = re.sub(r'(name="releases_url"[^>]*>)[^<]*', lambda m: m[1] + args.update_url.rsplit("/", 1)[0] + "/releases", c)
         c = c.replace('"insecure_updates">false', '"insecure_updates">true')
         config.write_text(c, "utf-8")
         text = text.replace("<application", '<application android:usesCleartextTraffic="true"')

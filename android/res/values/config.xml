@@ -4,6 +4,8 @@
     <string name="app_name" translatable="false">Plopton</string>
     <!-- Uses the id of the repository, so updates survive renaming it. -->
     <string name="update_url" translatable="false">https://api.github.com/repositories/1512395958/releases/latest</string>
+    <!-- Asked when the address above has had too many requests from one network. -->
+    <string name="releases_url" translatable="false">https://github.com/TomiRoba/Plopton/releases</string>
     <string name="source_url" translatable="false">https://github.com/TomiRoba/Plopton</string>
     <!-- Only turned on by the update-url option of build_apk.py, to test updates against a local server. -->
     <bool name="insecure_updates">false</bool>

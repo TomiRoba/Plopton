@@ -104,8 +104,29 @@ final class Updater {
         try {
             // 404: no release yet, or the repository is private.
             if (http.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) return null;
+            // GitHub answers only 60 questions an hour per address, and mobile networks share addresses.
+            if (http.getResponseCode() == 403 || http.getResponseCode() == 429) return latestFromPage();
             if (http.getResponseCode() != 200) throw new IOException("HTTP " + http.getResponseCode());
             return new JSONObject(readText(http.getInputStream()));
+        } finally {
+            http.disconnect();
+        }
+    }
+
+    /** The same from the web page: it redirects to the newest version. */
+    private JSONObject latestFromPage() throws Exception {
+        String page = activity.getString(R.string.releases_url);
+        HttpURLConnection http = open(page + "/latest");
+        http.setInstanceFollowRedirects(false);
+        try {
+            String to = http.getHeaderField("Location");
+            int tag = to == null ? -1 : to.lastIndexOf("/tag/v");
+            if (tag < 0) throw new IOException("No release on the page");
+            String version = to.substring(tag + 6);
+            String name = activity.getString(R.string.app_name) + "-" + version + ".apk";
+            JSONObject asset = new JSONObject().put("name", name)
+                    .put("browser_download_url", page + "/download/v" + version + "/" + name);
+            return new JSONObject().put("tag_name", "v" + version).put("assets", new JSONArray().put(asset));
         } finally {
             http.disconnect();
         }
@@ -172,6 +193,7 @@ final class Updater {
         HttpURLConnection http = open(url);
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         try (InputStream in = http.getInputStream(); OutputStream out = new FileOutputStream(to)) {
+            if (size <= 0) size = http.getContentLength();
             byte[] buffer = new byte[32768];
             long done = 0, told = 0;
             for (int n; (n = in.read(buffer)) > 0 && !cancelled; ) {

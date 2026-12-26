@@ -115,7 +115,8 @@ class Device:
             sys.exit("Errors in the log:\n" + "\n".join(ours[:40]))
 
 
-def serve(apk, version):
+def serve(apk, version, limited):
+    """Stands in for GitHub; limited: too many requests, only the web page answers."""
     data = apk.read_bytes()
     info = {
         "tag_name": f"v{version}",
@@ -127,6 +128,18 @@ def serve(apk, version):
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path == "/releases/latest":
+                self.send_response(302)
+                self.send_header("Location", f"/releases/tag/v{version}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if limited and self.path.endswith(".json"):
+                self.send_error(403)
+                return
+            if limited and self.path != f"/releases/download/v{version}/Plopton-{version}.apk":
+                self.send_error(404)
+                return
             body = json.dumps(info).encode() if self.path.endswith(".json") else data
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
@@ -232,7 +245,7 @@ def play(d, _):
 
 
 def update(d, new):
-    serve(new, "0.1.1")
+    serve(new, "0.1.1", limited=d.api < 26)
     if d.api >= 26:
         shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
     else:
