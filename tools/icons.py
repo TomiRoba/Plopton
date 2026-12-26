@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the launcher icon variants: bold outlines, white shapes, one accent.
+"""Draws the launcher icon variants: one house with bold outlines, in different patterns.
 
 Every icon is a list of shapes on a 108 x 108 canvas, the size of Android
 adaptive icons; the middle 72 are always visible. One description gives SVG
 files, a vector drawable for new and PNG files for old Android versions.
 
     python tools/icons.py          draw all variants to design/icons
-    python tools/icons.py house    also install that variant into the app
+    python tools/icons.py coral    also install that variant into the app
 """
 
 import math
@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-INK, WHITE, CORAL, SEA, SUN = "#24262E", "#FFFFFF", "#F2674A", "#7CCBDD", "#FFC24A"
+INK = "#24262E"
 LINE = 3.4
 
 
@@ -24,111 +24,121 @@ def shape(points, fill=None, line=LINE, closed=True, stroke=INK):
     return [(float(x), float(y)) for x, y in points], fill, line, closed, stroke
 
 
-def curve(*p, closed=False, n=12):
-    """Smooth line through points."""
-    out, m = [], len(p)
-    at = (lambda i: p[i % m]) if closed else (lambda i: p[max(0, min(m - 1, i))])
-    for i in range(m if closed else m - 1):
-        a, b, c, d = at(i - 1), at(i), at(i + 1), at(i + 2)
-        for k in range(n):
-            t = k / n
-            out.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
-                                    + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
-    return out if closed else [*out, p[-1]]
+# The house of the icon: two walls and two roof slopes, seen from above.
+LEFT = ((35, 53), (54, 62), (54, 83), (35, 74))
+RIGHT = ((54, 62), (73, 53), (73, 74), (54, 83))
+HIP = ((45, 31), (45, 31), (54, 64), (31, 54))
+SLOPE = ((45, 31), (64, 25), (77, 52.5), (54, 64))
 
 
-def oval(x, y, rx, ry, n=40):
-    return [(x + rx * math.cos(i * math.tau / n), y + ry * math.sin(i * math.tau / n)) for i in range(n)]
+def on(face, u, v):
+    """Point of a face, u from left to right and v from top to bottom."""
+    a, b, c, d = face
+    return tuple((a[i] * (1 - u) + b[i] * u) * (1 - v) + (d[i] * (1 - u) + c[i] * u) * v for i in (0, 1))
 
 
-def box(x0, y0, x1, y1):
-    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def patch(face, u0, v0, u1, v1, color):
+    return shape([on(face, u0, v0), on(face, u1, v0), on(face, u1, v1), on(face, u0, v1)], color, 0)
 
 
-def door(x, y, w, h):
-    """Round top, standing on y."""
-    r = w / 2
-    return [(x - r, y), *[(x - r * math.cos(i * math.pi / 14), y - h + r - r * math.sin(i * math.pi / 14)) for i in range(15)], (x + r, y)]
+def tiles(face, rows, cols, colors, pick):
+    """Staggered tiles, coloured one by one."""
+    out = []
+    for r in range(rows):
+        shift = 0.5 * (r % 2)
+        for c in range(cols + 1):
+            u0, u1 = max(0, (c - shift) / cols), min(1, (c + 1 - shift) / cols)
+            if u1 > u0:
+                out.append(patch(face, u0, r / rows, u1, (r + 1) / rows, colors[pick(r, c) % len(colors)]))
+    return out
 
 
-def wave(x0, x1, y, size=1.7, length=12.0):
-    n = 60
-    return [(x0 + (x1 - x0) * i / n, y + size * math.sin((x1 - x0) * i / n / length * math.tau)) for i in range(n + 1)]
+def scales(face, rows, cols, color, line):
+    """Round shingles."""
+    out = []
+    for r in reversed(range(rows)):
+        shift = 0.5 * (r % 2)
+        for c in range(cols + 1):
+            pts = [(0, 0), *[(0.5 - 0.5 * math.cos(k * math.pi / 10), 0.45 + 0.75 * math.sin(k * math.pi / 10)) for k in range(11)], (1, 0)]
+            quad = [on(face, min(1, max(0, (c + x - shift) / cols)), min(1, (r + y) / rows)) for x, y in pts]
+            out.append(shape(quad, color, 1.5, True, line))
+    return out
 
 
-def house():
-    """One little house with its feet in the water."""
-    return "#FFFDF8", [
-        shape([(39, 48), (69, 48), (69, 74), (39, 74)], WHITE),
-        shape([(33, 49.5), (54, 29), (75, 49.5)], CORAL),
-        shape(door(54, 74, 9, 14), INK, 0),
-        shape(wave(33, 75, 82, 1.5, 14), None, LINE, False),
+def lines(face, us=(), vs=(), color=INK, w=1.5):
+    return [shape([on(face, u, 0), on(face, u, 1)], None, w, False, color) for u in us] + [
+        shape([on(face, 0, v), on(face, 1, v)], None, w, False, color) for v in vs]
+
+
+def bricks(face, places, color):
+    return [patch(face, u, v, u + 0.24, v + 0.11, color) for u, v in places]
+
+
+def block(walls, roof, door, glass=INK, back="#FFFDF8"):
+    """Colours and patterns go below the outlines, which are the same for all."""
+    (left, left_marks), (right, right_marks) = walls
+    return back, [
+        shape(LEFT, left, 0), *left_marks, shape(RIGHT, right, 0), *right_marks,
+        shape(LEFT), shape(RIGHT),
+        shape([on(LEFT, 0.30, 0.36), on(LEFT, 0.68, 0.36), on(LEFT, 0.68, 0.72), on(LEFT, 0.30, 0.72)], glass, 2.6),
+        shape([on(RIGHT, 0.32, 1), on(RIGHT, 0.32, 0.44), on(RIGHT, 0.70, 0.44), on(RIGHT, 0.70, 1)], door, 2.6),
+        *roof, shape(HIP[1:]), shape(SLOPE),
     ]
 
 
-def plop():
-    """A house which just fell into the sea."""
-    lean = lambda pts, a=-9, o=(54, 62): [(o[0] + (x - o[0]) * math.cos(math.radians(a)) - (y - o[1]) * math.sin(math.radians(a)),
-                                          o[1] + (x - o[0]) * math.sin(math.radians(a)) + (y - o[1]) * math.cos(math.radians(a))) for x, y in pts]
-    return "#FFFDF8", [
-        shape(oval(54, 72, 27, 9), SEA),
-        shape(lean([(42, 50), (66, 50), (66, 74), (42, 74)]), WHITE),
-        shape(lean([(36.5, 51), (54, 34), (71.5, 51)]), CORAL),
-        shape(lean(box(50.5, 56, 57.5, 63)), INK, 0),
-        shape([(27, 72), *[(54 - 27 * math.cos(i * math.pi / 20), 72 + 9 * math.sin(i * math.pi / 20)) for i in range(1, 20)], (81, 72),
-               *curve((81, 72), (72, 69.5), (63, 73.5), (54, 71), (45, 74.5), (36, 71.5), (27, 72))[1:-1]], SEA),
-        shape(oval(30.5, 55, 1.5, 2.2), INK, 0), shape(oval(79, 53, 1.7, 2.5), INK, 0), shape(oval(74.5, 45, 1.2, 1.7), INK, 0),
-    ]
+BRICKS_L = [(0.02, 0.18), (0.70, 0.22), (0.04, 0.80), (0.72, 0.62)]
+BRICKS_R = [(0.06, 0.30), (0.74, 0.36), (0.74, 0.76), (0.05, 0.72)]
 
 
-def gull():
-    """A seagull resting on a roof."""
-    body = curve((37.5, 44), (41, 37.5), (48, 37.5), (51.5, 43), (56.5, 47.5), (66, 47), (76, 43.5), (71, 53), (61, 60), (49, 59.5), (42.5, 53), (41, 47.5), closed=True)
-    return "#FFFDF8", [
-        shape([(27, 81), (54, 61), (81, 81)], CORAL),
-        shape(body, WHITE),
-        shape([(38.5, 42), (30.5, 45), (39.5, 47.5)], SUN, 2.8),
-        shape(curve((54, 51), (60, 55), (68, 50)), None, 2.8, False),
-        shape(oval(44.6, 42.4, 1.5, 1.7), INK, 0),
-    ]
+def tiled():
+    """Coral tiles, sunny plaster with some bricks showing."""
+    pick = lambda r, c: r * 2 + c * 3
+    warm = ["#F2674A", "#F2674A", "#FF8763", "#DB5238", "#F2674A"]
+    return block((("#FFD069", bricks(LEFT, BRICKS_L, "#EFAF3C")), ("#F7B945", bricks(RIGHT, BRICKS_R, "#DE9A2C"))),
+                 tiles(HIP, 4, 2, ["#D9513A", "#E45D43", "#CB4631"], pick) + tiles(SLOPE, 4, 3, warm, pick), "#4E93C4", "#BFE6F0")
 
 
-def drop():
-    """The paint drop of the palette with a house in it."""
-    body = curve((54, 26), (61, 37), (71, 49), (75, 61), (70, 74), (54, 81), (38, 74), (33, 61), (37, 49), (47, 37), closed=True)
-    return "#FFFDF8", [
-        shape(body, CORAL),
-        shape([(44.5, 58), (54, 48.5), (63.5, 58), (63.5, 71), (44.5, 71)], WHITE),
-        shape(door(54, 71, 6.4, 8.5), INK, 0),
-    ]
+def patchwork():
+    """Every tile another colour of the palette, plain walls."""
+    pick = lambda r, c: r * 2 + c * 3
+    many = ["#F2674A", "#FFC24A", "#6FBFA5", "#5C9CD6", "#F29BB0"]
+    return block((("#FFFFFF", []), ("#E9EDF0", [])),
+                 tiles(HIP, 4, 2, many, lambda r, c: pick(r, c) + 1) + tiles(SLOPE, 4, 3, many, pick), "#F2674A")
 
 
-def street():
-    """Three houses drawn as one line."""
-    return "#FFFDF8", [
-        shape([(29, 77), (29, 57), (37.5, 48), (46, 57), (46, 77)], WHITE),
-        shape([(62, 77), (62, 60), (70.5, 51), (79, 60), (79, 77)], WHITE),
-        shape([(45, 77), (45, 47), (63, 47), (63, 77)], WHITE),
-        shape([(41.5, 48), (54, 29), (66.5, 48)], CORAL),
-        shape(oval(54, 56.5, 2.9, 2.9), INK, 0), shape(door(54, 77, 6.5, 10), INK, 0),
-        shape(box(35.4, 61, 39.6, 65.4), INK, 0), shape(box(68.4, 64, 72.6, 68.4), INK, 0),
-        shape([(25, 77), (83, 77)], None, LINE, False),
-    ]
+def shingled():
+    """Round shingles and wooden siding in sea colours."""
+    return block((("#9ADBD3", lines(LEFT, vs=(0.2, 0.4, 0.6, 0.8), color="#6DBDB6")), ("#7CCBC6", lines(RIGHT, vs=(0.2, 0.4, 0.6, 0.8), color="#56A9A6"))),
+                 [shape(HIP[1:], "#D9513A", 0), *scales(HIP, 4, 2, "#DD573E", "#B53F2C"), shape(SLOPE, "#F2674A", 0), *scales(SLOPE, 4, 3, "#F2674A", "#C94A33")],
+                 "#FFC24A", "#FFF6DC")
 
 
-def block():
-    """A block of the game, seen from above."""
-    return "#FFFDF8", [
-        shape([(35, 53), (54, 62), (54, 83), (35, 74)], WHITE),
-        shape([(54, 62), (73, 53), (73, 74), (54, 83)], "#E9EDF0"),
-        shape([(31, 54), (45, 31), (54, 64)], CORAL),
-        shape([(45, 31), (64, 25), (77, 52.5), (54, 64)], CORAL),
-        shape([(41, 63.5), (47.5, 66.6), (47.5, 73.4), (41, 70.3)], INK, 0),
-        shape([(60.5, 79.7), (60.5, 68.6), (67, 65.5), (67, 76.6)], INK, 0),
-    ]
+def timbered():
+    """Timber frame below a blue roof."""
+    beam = "#8A5A3C"
+    cross = lambda f: [shape([on(f, 0, 0.98), on(f, 0.30, 0.5)], None, 2, False, beam), shape([on(f, 1, 0.98), on(f, 0.70, 0.5)], None, 2, False, beam)]
+    pick = lambda r, c: r * 3 + c * 2
+    return block((("#FFF3D9", lines(LEFT, vs=(0.24, 0.84), color=beam, w=2)), ("#F3E0BC", lines(RIGHT, vs=(0.3,), color=beam, w=2) + cross(RIGHT))),
+                 tiles(HIP, 4, 2, ["#4478B0", "#3D6CA1", "#4F86BE"], pick) + tiles(SLOPE, 4, 3, ["#5C9CD6", "#5C9CD6", "#79B2E4", "#4C89C2"], pick),
+                 "#F2674A", "#FFD069")
 
 
-VARIANTS = {f.__name__: f for f in (house, plop, gull, drop, street, block)}
+def coral():
+    """Closest to the first drawing: coral tiles, white walls with a few bricks."""
+    pick = lambda r, c: r * 2 + c * 3
+    return block((("#FFFFFF", bricks(LEFT, BRICKS_L, "#DCE3E8")), ("#E9EDF0", bricks(RIGHT, BRICKS_R, "#CBD5DC"))),
+                 tiles(HIP, 4, 2, ["#DB5238", "#E45D43", "#CB4631"], pick)
+                 + tiles(SLOPE, 4, 3, ["#F2674A", "#F2674A", "#FF8763", "#DB5238", "#F2674A"], pick), "#5C9CD6", "#FFD069")
+
+
+def meadow():
+    """Green roof with seams, pink walls."""
+    return block((("#FFC3CD", bricks(LEFT, BRICKS_L, "#F29BB0")), ("#F4A6B8", bricks(RIGHT, BRICKS_R, "#DB839A"))),
+                 [shape(HIP[1:], "#4F9A72", 0), *lines(HIP, us=(0.33, 0.67), color="#3B7F5B", w=1.7),
+                  shape(SLOPE, "#6FBF8B", 0), *lines(SLOPE, us=(0.2, 0.4, 0.6, 0.8), color="#4F9A72", w=1.7)], "#FFF6DC", "#FFF6DC")
+
+
+VARIANTS = {f.__name__: f for f in (coral, tiled, patchwork, shingled, timbered, meadow)}
 
 
 def path(p, closed):
