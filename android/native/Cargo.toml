@@ -1,0 +1,14 @@
+[package]
+name = "town-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "JNI bindings of the town core"
+
+[lib]
+name = "town"
+crate-type = ["cdylib"]
+
+[dependencies]
+town-core = { path = "../../core" }
+jni = { version = "0.21", default-features = false }

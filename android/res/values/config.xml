@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Working title, change it here and in the README. -->
+    <string name="app_name" translatable="false">Skerry</string>
+    <!-- Uses the id of the repository, so updates survive renaming it. -->
+    <string name="update_url" translatable="false">https://api.github.com/repositories/1512395958/releases/latest</string>
+    <string name="source_url" translatable="false">https://github.com/TomiRoba/Skerry</string>
+    <!-- Only turned on by the update-url option of build_apk.py, to test updates against a local server. -->
+    <bool name="insecure_updates">false</bool>
+    <color name="sky">#FFE6F2F4</color>
+    <style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:colorAccent">#FFD9573F</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

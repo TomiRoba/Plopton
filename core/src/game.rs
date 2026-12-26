@@ -1,0 +1,874 @@
+//! Input, camera and animation. Platform shells only talk to [`Game`].
+
+use crate::fx::Fx;
+use crate::grid::{Grid, NONE};
+use crate::mesh::{self, build_chunk, GROUND, PALETTE, REACH, STOREY};
+use crate::render::{Quality, Renderer, Sky, View, POPS};
+use crate::town::{from_code, to_code, Edit, Town, COLORS, LEVELS};
+use crate::{hash, Rng};
+use glam::{vec2, vec3, Mat4, Vec2, Vec3};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+const FOV: f32 = 0.62;
+const TAP_SLOP_DP: f32 = 11.0;
+const HOLD_SECONDS: f32 = 0.38;
+/// How far a roof reaches above its block, for picking.
+const ROOF_PICK: f32 = 0.3;
+
+/// Combinations of quality tier and render scale, best first.
+const STEPS: [(u8, f32); 8] =
+    [(3, 1.0), (2, 1.0), (2, 0.85), (1, 0.85), (1, 0.7), (0, 0.7), (0, 0.55), (0, 0.45)];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    Place { level: u8, color: u8 },
+    Remove { level: u8 },
+    Splash,
+    /// A long press removed a block, worth a short vibration.
+    Hold,
+}
+
+struct Pointer {
+    id: i32,
+    pos: Vec2,
+    start: Vec2,
+    age: f32,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Gesture {
+    None,
+    /// Finger is down, may become a tap, a hold or a drag.
+    Press,
+    Orbit,
+    Pinch,
+    /// Ignore everything until all fingers are up.
+    Done,
+}
+
+#[derive(Clone, Copy)]
+struct Camera {
+    target: Vec3,
+    yaw: f32,
+    pitch: f32,
+    dist: f32,
+}
+
+impl Camera {
+    fn dir(&self) -> Vec3 {
+        let (sy, cy) = self.yaw.sin_cos();
+        let (sp, cp) = self.pitch.sin_cos();
+        vec3(sy * cp, sp, cy * cp)
+    }
+    fn eye(&self) -> Vec3 {
+        self.target + self.dir() * self.dist
+    }
+    fn right(&self) -> Vec3 {
+        vec3(self.yaw.cos(), 0.0, -self.yaw.sin())
+    }
+    fn vp(&self, aspect: f32) -> Mat4 {
+        // Keep the horizontal extent usable on tall phones.
+        let fov = if aspect < 1.0 { 2.0 * ((FOV * 0.5).tan() / aspect.max(0.62)).atan() } else { FOV };
+        Mat4::perspective_rh_gl(fov, aspect, 0.4, 460.0) * Mat4::look_at_rh(self.eye(), self.target, Vec3::Y)
+    }
+}
+
+struct Pop {
+    at: Vec3,
+    age: f32,
+    added: bool,
+}
+
+impl Pop {
+    const LIFE: f32 = 0.75;
+    fn strength(&self) -> f32 {
+        let t = self.age;
+        let end = 1.0 - (t / Self::LIFE).powi(3);
+        if self.added {
+            -0.62 * (-t * 8.0).exp() * (t * 21.0).cos() * end
+        } else {
+            0.16 * (-t * 8.0).exp() * (t * 24.0).sin() * end
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Target {
+    pub cell: u32,
+    pub level: i32,
+}
+
+pub struct Hit {
+    /// Block under the finger, if any.
+    pub block: Option<Target>,
+    /// Free place next to it.
+    pub free: Option<Target>,
+}
+
+pub struct Game {
+    grid: Grid,
+    town: Town,
+    renderer: Option<Renderer>,
+    queue: VecDeque<u32>,
+    queued: Vec<bool>,
+    perches: Vec<Vec<Vec3>>,
+    chimneys: Vec<Vec<Vec3>>,
+    all_perches: Vec<Vec3>,
+    all_chimneys: Vec<Vec3>,
+    cam: Camera,
+    goal: Camera,
+    spin: Vec2,
+    pointers: Vec<Pointer>,
+    gesture: Gesture,
+    cursor: Option<(Target, f32)>,
+    pops: Vec<Pop>,
+    fx: Fx,
+    events: VecDeque<Event>,
+    size: (i32, i32),
+    density: f32,
+    time: f32,
+    idle: f32,
+    day: f32,
+    day_goal: f32,
+    color: u8,
+    erase: bool,
+    step: usize,
+    auto_quality: bool,
+    slow: (u32, u32),
+    frames: u32,
+    /// Set on every change, cleared by [`Game::take_unsaved`].
+    unsaved: bool,
+}
+
+impl Default for Game {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Game {
+    pub fn new() -> Game {
+        let grid = Grid::new();
+        let chunks = grid.chunk_cells.len();
+        let town = Town::new(grid.cells.len());
+        let cam = Camera { target: vec3(0.0, 0.6, 0.0), yaw: 0.6, pitch: 0.62, dist: 15.0 };
+        Game {
+            grid,
+            town,
+            renderer: None,
+            queue: VecDeque::new(),
+            queued: vec![false; chunks],
+            perches: vec![Vec::new(); chunks],
+            chimneys: vec![Vec::new(); chunks],
+            all_perches: Vec::new(),
+            all_chimneys: Vec::new(),
+            cam: Camera { dist: 26.0, pitch: 0.35, yaw: 0.2, ..cam },
+            goal: cam,
+            spin: Vec2::ZERO,
+            pointers: Vec::new(),
+            gesture: Gesture::None,
+            cursor: None,
+            pops: Vec::new(),
+            fx: Fx::default(),
+            events: VecDeque::new(),
+            size: (1, 1),
+            density: 1.0,
+            time: 0.0,
+            idle: 0.0,
+            day: 0.42,
+            day_goal: 0.42,
+            color: 0,
+            erase: false,
+            step: 1,
+            auto_quality: true,
+            slow: (0, 0),
+            frames: 0,
+            unsaved: false,
+        }
+    }
+
+    // ---- surface --------------------------------------------------------
+
+    /// Has to be called with a current context, also after the context was lost.
+    ///
+    /// # Safety
+    /// `gl` must be loaded from the current OpenGL ES context.
+    pub unsafe fn attach(&mut self, gl: glow::Context) -> Result<(), String> {
+        self.renderer = Some(Renderer::new(gl, self.grid.chunk_cells.len(), Quality::tier(STEPS[self.step].0))?);
+        self.rebuild_all();
+        Ok(())
+    }
+
+    /// `density` is the number of pixels per dp in the coordinates of touch events.
+    pub fn resize(&mut self, w: i32, h: i32) {
+        self.size = (w.max(1), h.max(1));
+    }
+
+    pub fn set_density(&mut self, d: f32) {
+        self.density = d.max(0.1);
+    }
+
+    /// Recommended resolution relative to the screen.
+    pub fn render_scale(&self) -> f32 {
+        STEPS[self.step].1
+    }
+
+    /// Position in the quality ladder, to be stored between sessions.
+    pub fn quality_step(&self) -> usize {
+        self.step
+    }
+
+    /// 0 low, 1 medium, 2 high, 3 ultra; `None` adapts to the speed of the device.
+    pub fn set_quality(&mut self, tier: Option<u8>, start_step: usize) {
+        self.auto_quality = tier.is_none();
+        self.step = match tier {
+            None => start_step.min(STEPS.len() - 1),
+            Some(t) => [5, 3, 1, 0][t.min(3) as usize],
+        };
+        self.slow = (0, 0);
+        self.apply_quality();
+    }
+
+    fn apply_quality(&mut self) {
+        if let Some(r) = &mut self.renderer {
+            // Programs which compiled before compile again.
+            let _ = r.set_quality(Quality::tier(STEPS[self.step].0));
+        }
+    }
+
+    // ---- town -----------------------------------------------------------
+
+    pub fn save(&self) -> Vec<u8> {
+        self.town.save()
+    }
+
+    pub fn load(&mut self, data: &[u8]) -> bool {
+        match Town::load(self.grid.cells.len(), data) {
+            Some(t) => {
+                self.replace(t);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn code(&self) -> String {
+        to_code(&self.town.save())
+    }
+
+    pub fn load_code(&mut self, s: &str) -> bool {
+        let ok = from_code(s).is_some_and(|d| self.load(&d));
+        self.unsaved |= ok;
+        ok
+    }
+
+    pub fn clear(&mut self) {
+        self.replace(Town::new(self.grid.cells.len()));
+    }
+
+    fn replace(&mut self, t: Town) {
+        self.town = t;
+        self.town.update_gardens(&self.grid);
+        self.pops.clear();
+        self.fx.clear();
+        self.cursor = None;
+        self.frame_town();
+        self.rebuild_all();
+    }
+
+    /// Moves the camera so that the town is in the middle.
+    fn frame_town(&mut self) {
+        let (mut lo, mut hi, mut top) = (Vec2::MAX, Vec2::MIN, 0);
+        for (i, c) in self.grid.cells.iter().enumerate() {
+            let t = self.town.top(i as u32);
+            if t >= 0 {
+                lo = lo.min(c.center);
+                hi = hi.max(c.center);
+                top = top.max(t);
+            }
+        }
+        if lo.x > hi.x {
+            (lo, hi) = (Vec2::ZERO, Vec2::ZERO);
+        }
+        let c = (lo + hi) * 0.5;
+        self.goal.target = vec3(c.x, 0.6 + top as f32 * 0.22, c.y);
+        self.goal.dist = ((hi - lo).length() * 1.15 + top as f32 * 0.7).clamp(14.0, 48.0);
+        let snap = self.cam.target.distance(self.goal.target) > 30.0;
+        if snap {
+            self.cam.target = self.goal.target;
+        }
+    }
+
+    pub fn blocks(&self) -> usize {
+        self.town.count
+    }
+
+    pub fn take_unsaved(&mut self) -> bool {
+        std::mem::take(&mut self.unsaved)
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.town.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.town.can_redo()
+    }
+
+    pub fn undo(&mut self) {
+        let e = self.town.undo();
+        self.changed(e);
+    }
+
+    pub fn redo(&mut self) {
+        let e = self.town.redo();
+        self.changed(e);
+    }
+
+    pub fn place(&mut self, t: Target) -> bool {
+        let e = self.town.set(t.cell, t.level, self.color + 1);
+        self.changed(e);
+        e.is_some()
+    }
+
+    pub fn remove(&mut self, t: Target) -> bool {
+        let e = self.town.set(t.cell, t.level, 0);
+        self.changed(e);
+        e.is_some()
+    }
+
+    fn changed(&mut self, e: Option<Edit>) {
+        let Some(e) = e else { return };
+        self.unsaved = true;
+        self.idle = 0.0;
+        let c = self.grid.cells[e.cell as usize].center;
+        let l = i32::from(e.level);
+        let base = if l == 0 { 0.0 } else { mesh::floor(l) };
+        let at = vec3(c.x, base, c.y);
+        let added = e.new != 0;
+        if self.pops.len() == POPS {
+            self.pops.remove(0);
+        }
+        self.pops.push(Pop { at, age: 0.0, added });
+        if added {
+            self.events.push_back(Event::Place { level: e.level, color: e.new - 1 });
+        } else {
+            self.events.push_back(Event::Remove { level: e.level });
+            self.fx.crumble(at + Vec3::Y * 0.4, PALETTE[e.old as usize - 1].0);
+        }
+        if l == 0 {
+            self.events.push_back(Event::Splash);
+            self.fx.splash(at);
+        }
+        if !self.all_perches.is_empty() {
+            self.fx.startle(at + Vec3::Y * 0.5, &self.all_perches, self.time);
+        }
+        // Rebuild the edited chunk first, its surroundings may follow a frame later.
+        let mut near = self.grid.around(e.cell, REACH);
+        near.extend(self.town.update_gardens(&self.grid));
+        for c in near.into_iter().rev() {
+            let k = self.grid.cells[c as usize].chunk;
+            if std::mem::replace(&mut self.queued[k as usize], true) {
+                self.queue.retain(|&q| q != k);
+            }
+            self.queue.push_front(k);
+        }
+    }
+
+    fn rebuild_all(&mut self) {
+        let t = self.goal.target;
+        let mut all: Vec<u32> = (0..self.grid.chunk_cells.len() as u32).collect();
+        all.sort_by_key(|&k| (self.grid.chunk_center[k as usize].distance(vec2(t.x, t.z)) * 100.0) as i32);
+        self.queued.fill(true);
+        self.queue = all.into();
+    }
+
+    fn rebuild(&mut self, budget: Duration) {
+        if self.queue.is_empty() {
+            return;
+        }
+        let Some(r) = &mut self.renderer else { return };
+        let start = Instant::now();
+        while let Some(k) = self.queue.pop_front() {
+            let k = k as usize;
+            self.queued[k] = false;
+            let m = build_chunk(&self.grid, &self.town, k);
+            r.upload(k, &m);
+            self.perches[k] = m.perches;
+            self.chimneys[k] = m.chimneys;
+            if start.elapsed() > budget {
+                break;
+            }
+        }
+        self.all_perches = self.perches.concat();
+        self.all_chimneys = self.chimneys.concat();
+    }
+
+    /// Builds a random little town around the center.
+    pub fn surprise(&mut self, seed: u32) {
+        let mut t = Town::new(self.grid.cells.len());
+        let mut r = Rng(seed);
+        let mid = self.grid.cell_at(Vec2::ZERO).unwrap_or(0);
+        let hills: Vec<(Vec2, f32, f32)> = (0..5)
+            .map(|_| {
+                let a = r.f() * std::f32::consts::TAU;
+                (Vec2::from_angle(a) * r.range(0.0, 7.0), r.range(2.2, 4.5), r.range(1.5, 5.5))
+            })
+            .collect();
+        let colors: Vec<u8> = (0..5).map(|_| 1 + r.below(COLORS) as u8).collect();
+        for c in self.grid.around(mid, 13) {
+            let p = self.grid.cells[c as usize].center;
+            let h: f32 = hills.iter().map(|(q, w, h)| h * (-(p.distance(*q) / w).powi(2)).exp()).sum();
+            if h < 0.35 {
+                continue;
+            }
+            // Neighbouring cells often share a colour, which joins them into bigger houses.
+            let block = hash((p.x / 2.3).floor() as i32 as u32, (p.y / 2.3).floor() as i32 as u32, seed);
+            let color = colors[block as usize % colors.len()];
+            t.set(c, 0, color);
+            let street = hash(c, seed, 3) % 100 < 34 || h < 0.8;
+            if !street {
+                let top = (h * r.range(0.7, 1.15)).round() as i32;
+                let open = top > 2 && hash(c, seed, 4) % 7 == 0;
+                for l in 1..=top.min(LEVELS as i32 - 1) {
+                    if !(open && l == 1) {
+                        t.set(c, l, color);
+                    }
+                }
+            } else if h > 1.6 && hash(c, seed, 5) % 6 == 0 {
+                t.set(c, 2, color);
+            }
+        }
+        let t = Town::load(self.grid.cells.len(), &t.save()).unwrap_or(t);
+        self.replace(t);
+        self.unsaved = true;
+    }
+
+    // ---- settings -------------------------------------------------------
+
+    pub fn set_color(&mut self, c: u8) {
+        self.color = c.min(COLORS as u8 - 1);
+        self.erase = false;
+    }
+
+    pub fn set_erase(&mut self, on: bool) {
+        self.erase = on;
+    }
+
+    /// Time of day between 0 and 1.
+    pub fn set_day(&mut self, t: f32, at_once: bool) {
+        self.day_goal = t.clamp(0.0, 1.0);
+        if at_once {
+            self.day = self.day_goal;
+        }
+        self.idle = 0.0;
+    }
+
+    pub fn set_view(&mut self, yaw: f32, pitch: f32, dist: f32) {
+        self.goal = Camera { yaw, pitch, dist, ..self.goal };
+        self.cam = self.goal;
+    }
+
+    /// True while something apart from the water moves.
+    pub fn is_active(&self) -> bool {
+        self.idle < 2.5 || !self.queue.is_empty()
+    }
+
+    pub fn poll_event(&mut self) -> Option<Event> {
+        self.events.pop_front()
+    }
+
+    // ---- input ----------------------------------------------------------
+
+    pub fn touch_down(&mut self, id: i32, x: f32, y: f32) {
+        self.idle = 0.0;
+        self.spin = Vec2::ZERO;
+        let pos = vec2(x, y);
+        self.pointers.retain(|p| p.id != id);
+        self.pointers.push(Pointer { id, pos, start: pos, age: 0.0 });
+        self.gesture = match self.pointers.len() {
+            1 => Gesture::Press,
+            2 if self.gesture != Gesture::Done => Gesture::Pinch,
+            _ => Gesture::Done,
+        };
+        self.cursor = None;
+        if self.gesture == Gesture::Press {
+            if let Some(h) = self.pick(pos) {
+                let t = if self.erase { h.block } else { h.free };
+                self.cursor = t.map(|t| (t, 1.0));
+            }
+        }
+    }
+
+    pub fn touch_move(&mut self, id: i32, x: f32, y: f32) {
+        let pos = vec2(x, y);
+        let Some(i) = self.pointers.iter().position(|p| p.id == id) else { return };
+        let old = self.pointers[i].pos;
+        if old == pos {
+            return;
+        }
+        self.idle = 0.0;
+        self.pointers[i].pos = pos;
+        let d = (pos - old) / self.density;
+        if self.gesture == Gesture::Press && pos.distance(self.pointers[i].start) > TAP_SLOP_DP * self.density {
+            self.gesture = Gesture::Orbit;
+            self.cursor = None;
+        }
+        match self.gesture {
+            Gesture::Orbit => self.orbit(d),
+            Gesture::Pinch if self.pointers.len() == 2 => {
+                let o = self.pointers[1 - i].pos;
+                let (a, b) = (old - o, pos - o);
+                if a.length() > 1.0 && b.length() > 1.0 {
+                    self.zoom(a.length() / b.length());
+                    self.goal.yaw += a.angle_to(b);
+                }
+                self.pan(d * 0.5);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn touch_up(&mut self, id: i32, cancelled: bool) {
+        self.idle = 0.0;
+        let Some(i) = self.pointers.iter().position(|p| p.id == id) else { return };
+        let p = self.pointers.remove(i);
+        if self.gesture == Gesture::Press && !cancelled {
+            self.tap(p.pos);
+        }
+        self.gesture = if self.pointers.is_empty() { Gesture::None } else { Gesture::Done };
+    }
+
+    /// Builds or removes a block at a screen position.
+    pub fn tap(&mut self, pos: Vec2) {
+        let hit = self.pick(pos);
+        let target = hit.and_then(|h| if self.erase { h.block } else { h.free });
+        if let Some(t) = target {
+            let _ = if self.erase { self.remove(t) } else { self.place(t) };
+        }
+        self.cursor = target.map(|t| (t, 0.99));
+    }
+
+    pub fn orbit(&mut self, dp: Vec2) {
+        let d = vec2(-dp.x * 0.0085, dp.y * 0.0065);
+        self.goal.yaw += d.x;
+        self.goal.pitch = (self.goal.pitch + d.y).clamp(0.09, 1.5);
+        self.spin = self.spin.lerp(d * 60.0, 0.35);
+        self.idle = 0.0;
+    }
+
+    pub fn zoom(&mut self, k: f32) {
+        self.goal.dist = (self.goal.dist * k).clamp(4.5, 60.0);
+        self.idle = 0.0;
+    }
+
+    pub fn pan(&mut self, dp: Vec2) {
+        let per_dp = 2.0 * self.goal.dist * (FOV * 0.5).tan() / (self.size.1 as f32 / self.density) * 1.15;
+        let g = &mut self.goal;
+        let forward = vec3(-g.yaw.sin(), 0.0, -g.yaw.cos());
+        // Looking along the water moves up and down, looking from above moves forward.
+        let s = ((g.pitch - 0.2) / 0.32).clamp(0.0, 1.0);
+        let m = -g.right() * dp.x + forward * (dp.y * s / g.pitch.sin().max(0.4)) + Vec3::Y * (dp.y * (1.0 - s));
+        g.target += m * per_dp;
+        let flat = vec2(g.target.x, g.target.z).clamp_length_max(self.grid.radius);
+        g.target = vec3(flat.x, g.target.y.clamp(0.2, LEVELS as f32 * STOREY), flat.y);
+        self.idle = 0.0;
+    }
+
+    /// Finds the block under a screen position and the place where a new one would go.
+    pub fn pick(&self, pos: Vec2) -> Option<Hit> {
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let ndc = vec2(pos.x / w * 2.0 - 1.0, 1.0 - pos.y / h * 2.0);
+        let inv = self.cam.vp(w / h).inverse();
+        let a = inv.project_point3(vec3(ndc.x, ndc.y, -1.0));
+        let b = inv.project_point3(vec3(ndc.x, ndc.y, 1.0));
+        self.cast(a, (b - a).normalize())
+    }
+
+    fn block_at(&self, p: Vec3) -> Option<Target> {
+        let cell = self.grid.cell_at(vec2(p.x, p.z))?;
+        let l = if p.y < GROUND { 0 } else { ((p.y - GROUND) / STOREY) as i32 + 1 };
+        if self.town.solid(cell, l) {
+            return Some(Target { cell, level: l });
+        }
+        let roof = l >= 2 && self.town.solid(cell, l - 1) && p.y < mesh::ceil(l - 1) + ROOF_PICK;
+        roof.then_some(Target { cell, level: l - 1 })
+    }
+
+    pub fn cast(&self, o: Vec3, d: Vec3) -> Option<Hit> {
+        const STEP: f32 = 0.07;
+        let end = if d.y < -1e-4 { -o.y / d.y } else { 160.0 };
+        let top = LEVELS as f32 * STOREY + 2.0;
+        let mut t = if o.y > top && d.y < 0.0 { (top - o.y) / d.y } else { 0.0 };
+        while t < end.min(200.0) {
+            if let Some(b) = self.block_at(o + d * t) {
+                let free = self.entered_through(b, o, d);
+                return Some(Hit { block: Some(b), free });
+            }
+            t += STEP;
+        }
+        if d.y >= -1e-4 {
+            return None;
+        }
+        let p = o + d * end;
+        let cell = self.grid.cell_at(vec2(p.x, p.z))?;
+        let block = self.town.solid(cell, 0).then_some(Target { cell, level: 0 });
+        let free = block.is_none().then_some(Target { cell, level: 0 });
+        Some(Hit { block, free })
+    }
+
+    /// The free place on the other side of the face through which a ray enters a block.
+    fn entered_through(&self, b: Target, o: Vec3, d: Vec3) -> Option<Target> {
+        let cell = &self.grid.cells[b.cell as usize];
+        let roof = b.level >= 1 && !self.town.solid(b.cell, b.level + 1);
+        let top = mesh::ceil(b.level) + if roof { ROOF_PICK } else { 0.0 };
+        let mut best = (f32::MIN, None);
+        let mut face = |t: f32, target: Target| {
+            if t > best.0 {
+                best = (t, Some(target));
+            }
+        };
+        if d.y < 0.0 {
+            face((top - o.y) / d.y, Target { level: b.level + 1, ..b });
+        } else if d.y > 0.0 && b.level > 0 {
+            face((mesh::floor(b.level) - o.y) / d.y, Target { level: b.level - 1, ..b });
+        }
+        let n = cell.corners.len();
+        for i in 0..n {
+            let p = self.grid.corners[cell.corners[i] as usize].pos;
+            let q = self.grid.corners[cell.corners[(i + 1) % n] as usize].pos;
+            let out = -(q - p).perp();
+            let speed = out.dot(vec2(d.x, d.z));
+            if speed < -1e-6 {
+                let t = out.dot(p - vec2(o.x, o.z)) / speed;
+                face(t, Target { cell: cell.nbrs[i], level: b.level });
+            }
+        }
+        let t = best.1?;
+        let valid = t.cell != NONE && t.level < LEVELS as i32 && !self.town.solid(t.cell, t.level);
+        valid.then_some(t)
+    }
+
+    // ---- frame ----------------------------------------------------------
+
+    pub fn frame(&mut self, dt: f32) {
+        self.watch_speed(dt);
+        let dt = dt.clamp(0.0, 0.05);
+        // Wrapped to keep precision in the shaders of weak GPUs.
+        self.time = (self.time + dt) % 3600.0;
+        self.idle += dt;
+
+        if self.gesture == Gesture::Press {
+            let p = &mut self.pointers[0];
+            p.age += dt;
+            if p.age > HOLD_SECONDS {
+                let pos = p.pos;
+                self.gesture = Gesture::Done;
+                self.cursor = None;
+                if let Some(t) = self.pick(pos).and_then(|h| h.block) {
+                    if self.remove(t) {
+                        self.events.push_back(Event::Hold);
+                    }
+                }
+            }
+        } else if self.gesture != Gesture::Orbit && self.spin.length() > 0.01 {
+            self.spin *= (-dt * 4.5).exp();
+            self.goal.yaw += self.spin.x * dt;
+            self.goal.pitch = (self.goal.pitch + self.spin.y * dt).clamp(0.09, 1.5);
+        } else if self.gesture == Gesture::Orbit {
+            self.spin *= (-dt * 10.0).exp();
+        }
+
+        let k = 1.0 - (-dt * 13.0).exp();
+        let slow = 1.0 - (-dt * 7.0).exp();
+        self.cam.yaw += (self.goal.yaw - self.cam.yaw) * k;
+        self.cam.pitch += (self.goal.pitch - self.cam.pitch) * k;
+        self.cam.dist += (self.goal.dist - self.cam.dist) * slow;
+        self.cam.target = self.cam.target.lerp(self.goal.target, k);
+        self.day += (self.day_goal - self.day) * (1.0 - (-dt * 5.0).exp());
+
+        self.pops.iter_mut().for_each(|p| p.age += dt);
+        self.pops.retain(|p| p.age < Pop::LIFE);
+        self.rebuild(Duration::from_millis(4));
+
+        self.fx.mesh.verts.clear();
+        self.draw_cursor(dt);
+        let (right, up) = (self.cam.right(), self.cam.right().cross(-self.cam.dir()).normalize());
+        let birds = if self.day > 0.93 { 0 } else { [3, 6, 10, 14][STEPS[self.step].0 as usize] };
+        self.fx.update(dt, self.time, &self.all_perches, &self.all_chimneys, birds, right, up);
+
+        let (w, h) = self.size;
+        let view = View {
+            width: w,
+            height: h,
+            vp: self.cam.vp(w as f32 / h as f32),
+            eye: self.cam.eye(),
+            target: self.cam.target,
+            dist: self.cam.dist,
+            time: self.time,
+            pops: self.pops.iter().map(|p| p.at.extend(p.strength())).collect(),
+            sky: Sky::at(self.day),
+        };
+        if let Some(r) = &mut self.renderer {
+            r.draw(&view, &self.fx.mesh);
+        }
+    }
+
+    /// Drops the quality a step when too many frames are late.
+    fn watch_speed(&mut self, dt: f32) {
+        self.frames += 1;
+        if !self.auto_quality || !self.queue.is_empty() || self.frames < 90 || dt > 0.25 {
+            return;
+        }
+        // While idle the shell may limit the frame rate on purpose.
+        if !self.is_active() {
+            self.slow = (0, 0);
+            return;
+        }
+        self.slow.0 += 1;
+        self.slow.1 += u32::from(dt > 0.0225);
+        if self.slow.0 == 50 {
+            if self.slow.1 > 20 && self.step + 1 < STEPS.len() {
+                self.step += 1;
+                self.apply_quality();
+                self.frames = 0;
+            }
+            self.slow = (0, 0);
+        }
+    }
+
+    fn draw_cursor(&mut self, dt: f32) {
+        let Some((t, a)) = &mut self.cursor else { return };
+        if *a < 1.0 {
+            *a -= dt * 1.6;
+        }
+        let (t, a) = (*t, *a);
+        if a <= 0.0 {
+            self.cursor = None;
+            return;
+        }
+        let mid = self.grid.cells[t.cell as usize].center;
+        let m = &mut self.fx.mesh;
+        let white = Vec3::ONE;
+        if t.level <= 1 {
+            for c in self.grid.around(t.cell, 3) {
+                let cell = &self.grid.cells[c as usize];
+                let y = if self.town.solid(c, 0) { GROUND + 0.02 } else { 0.02 };
+                if self.town.solid(c, 1) {
+                    continue;
+                }
+                for i in 0..cell.corners.len() {
+                    if cell.nbrs[i] != NONE && cell.nbrs[i] < c {
+                        continue;
+                    }
+                    let p = self.grid.corners[cell.corners[i] as usize].pos;
+                    let q = self.grid.corners[cell.corners[(i + 1) % cell.corners.len()] as usize].pos;
+                    let fade = (1.0 - ((p + q) * 0.5).distance(mid) / 3.6).max(0.0);
+                    m.line(vec3(p.x, y, p.y), vec3(q.x, y, q.y), 0.02, white, fade * a * 0.6);
+                }
+            }
+        }
+        let y = if t.level == 0 { 0.03 } else { mesh::floor(t.level) + 0.03 };
+        let cell = &self.grid.cells[t.cell as usize];
+        for i in 0..cell.corners.len() {
+            let p = self.grid.corners[cell.corners[i] as usize].pos;
+            let q = self.grid.corners[cell.corners[(i + 1) % cell.corners.len()] as usize].pos;
+            let (p, q) = (vec3(p.x, y, p.y), vec3(q.x, y, q.y));
+            m.line(p, q, 0.05, white, a * 0.9);
+            m.tri([vec3(mid.x, y, mid.y), p, q], white, a * 0.18);
+        }
+    }
+
+    /// Pixels of the last frame as RGBA, bottom row first.
+    pub fn pixels(&self) -> Option<(i32, i32, Vec<u8>)> {
+        let r = self.renderer.as_ref()?;
+        Some((self.size.0, self.size.1, r.read_pixels(self.size.0, self.size.1)))
+    }
+
+    /// Draw calls and triangles of the last frame.
+    pub fn stats(&self) -> (u32, u32) {
+        self.renderer.as_ref().map_or((0, 0), |r| (r.draw_calls, r.triangles))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn building_and_removing_through_rays() {
+        let mut g = Game::new();
+        let c = g.grid.cell_at(Vec2::ZERO).unwrap();
+        let m = g.grid.cells[c as usize].center;
+        let (o, d) = (vec3(m.x, 50.0, m.y), -Vec3::Y);
+        for level in 0..4 {
+            let free = g.cast(o, d).unwrap().free.unwrap();
+            assert_eq!(free, Target { cell: c, level });
+            assert!(g.place(free));
+        }
+        // From the side the block goes to a neighbour on the same storey.
+        let side = g.cast(vec3(m.x + 30.0, mesh::floor(2) + 0.4, m.y), -Vec3::X).unwrap();
+        assert_eq!(side.block, Some(Target { cell: c, level: 2 }));
+        let n = side.free.unwrap();
+        assert_eq!(n.level, 2);
+        assert!(g.grid.cells[c as usize].nbrs.contains(&n.cell));
+        // From below it hangs under the block.
+        g.place(n);
+        let nm = g.grid.cells[n.cell as usize].center;
+        let below = g.cast(vec3(nm.x, 0.1, nm.y), Vec3::Y).unwrap();
+        assert_eq!(below.free, Some(Target { cell: n.cell, level: 1 }));
+        let top = g.cast(o, d).unwrap().block.unwrap();
+        assert!(g.remove(top));
+        assert_eq!(g.blocks(), 4);
+    }
+
+    #[test]
+    fn taps_build_and_drags_do_not() {
+        let mut g = Game::new();
+        g.resize(1080, 2000);
+        g.set_density(3.0);
+        g.frame(0.016);
+        g.touch_down(1, 540.0, 1000.0);
+        g.touch_up(1, false);
+        assert_eq!(g.blocks(), 1);
+        g.touch_down(1, 540.0, 1000.0);
+        g.touch_move(1, 700.0, 1000.0);
+        g.touch_up(1, false);
+        assert_eq!(g.blocks(), 1);
+        g.touch_down(1, 540.0, 1000.0);
+        g.touch_down(2, 800.0, 1000.0);
+        g.touch_up(2, false);
+        g.touch_up(1, false);
+        assert_eq!(g.blocks(), 1);
+        assert!(g.take_unsaved() && !g.take_unsaved());
+    }
+
+    #[test]
+    fn holding_removes() {
+        let mut g = Game::new();
+        g.resize(1000, 1000);
+        g.goal = g.cam;
+        g.tap(vec2(500.0, 500.0));
+        assert_eq!(g.blocks(), 1);
+        g.touch_down(1, 500.0, 500.0);
+        for _ in 0..40 {
+            g.frame(0.016);
+        }
+        g.touch_up(1, false);
+        assert_eq!(g.blocks(), 0);
+    }
+
+    #[test]
+    fn codes_restore_a_town() {
+        let mut g = Game::new();
+        g.surprise(4);
+        let (n, code) = (g.blocks(), g.code());
+        assert!(n > 100, "{n}");
+        g.clear();
+        assert!(g.load_code(&code));
+        assert_eq!(g.blocks(), n);
+        assert!(!g.load_code("nonsense"));
+        assert_eq!(g.blocks(), n);
+    }
+}

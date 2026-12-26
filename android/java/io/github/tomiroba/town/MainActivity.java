@@ -1,0 +1,661 @@
+package io.github.tomiroba.town;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.OutputStream;
+import java.util.Locale;
+
+public final class MainActivity extends Activity implements GameView.Listener {
+    private static final String[] LANGUAGES = {
+        "", "en", "ru", "uk", "ja", "ko", "zh-CN", "zh-TW", "es", "pt", "fr", "de", "it", "pl", "tr", "id", "hi"
+    };
+    private static final int[] QUALITY = {R.string.auto, R.string.low, R.string.medium, R.string.high, R.string.ultra};
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SharedPreferences prefs;
+    private Towns towns;
+    private Sound sound;
+    private Ui ui;
+    private GameView game;
+    private FrameLayout root, hud;
+    private PaletteView palette;
+    private ImageView undo, redo, eraser, show;
+    private View curtain, sheet, scrim;
+    private TextView hint;
+    private Updater updater;
+    private UpdateScreen updateScreen;
+    private boolean askedForUpdate, erasing;
+    private volatile String town;
+
+    private final Runnable autosave = new Runnable() {
+        @Override
+        public void run() {
+            game.run(() -> saveIfNeeded());
+            handler.postDelayed(this, 4000);
+        }
+    };
+
+    // ---- life cycle -----------------------------------------------------
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        String lang = base.getSharedPreferences("town", MODE_PRIVATE).getString("lang", "");
+        if (!lang.isEmpty()) {
+            Configuration c = new Configuration(base.getResources().getConfiguration());
+            c.setLocale(Locale.forLanguageTag(lang));
+            base = base.createConfigurationContext(c);
+        }
+        super.attachBaseContext(base);
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("town", MODE_PRIVATE);
+        towns = new Towns(this, prefs);
+        sound = new Sound(this, prefs);
+        ui = new Ui(this);
+        town = towns.current();
+
+        int tier = prefs.getInt("quality", -1);
+        int step = prefs.getInt("step", 1);
+        Native.quality(tier, step);
+        Native.color(prefs.getInt("color", 0));
+        Native.day(prefs.getInt("day", 42) / 100f, true);
+        // The native game outlives the activity, load only what it does not have yet.
+        if (Native.blocks() == 0) {
+            byte[] data = towns.load(town);
+            if (data != null) Native.load(data);
+        }
+
+        root = new FrameLayout(this);
+        game = new GameView(this, this, tier != 0 && step < 5);
+        game.saver = prefs.getBoolean("saver", true);
+        root.addView(game);
+        hud = new FrameLayout(this);
+        root.addView(hud);
+        buildHud();
+        curtain = new View(this);
+        curtain.setBackgroundColor(getResources().getColor(R.color.sky));
+        root.addView(curtain);
+        setContentView(root);
+        fullscreen();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            applyInsets(insets);
+            return insets;
+        });
+
+        updater = new Updater(this, new UpdateListener());
+        if (state == null) {
+            String version = Updater.version(this);
+            String before = prefs.getString("version", version);
+            prefs.edit().putString("version", version).apply();
+            if (!before.equals(version)) toast(getString(R.string.updated_to, version));
+            if (prefs.getBoolean("updates", true)) updater.start();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        game.onResume();
+        sound.resume();
+        handler.postDelayed(autosave, 4000);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(autosave);
+        game.onPause();
+        sound.pause();
+        saveIfNeeded();
+        prefs.edit().putInt("step", Native.step()).apply();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        updater.release();
+        sound.release();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) fullscreen();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (sheet != null) {
+            closeSheet();
+        } else if (hud.getVisibility() != View.VISIBLE) {
+            showHud(true);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void saveIfNeeded() {
+        if (Native.unsaved()) towns.save(town, Native.save());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void fullscreen() {
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(p);
+        }
+    }
+
+    /** Keeps the buttons away from the camera hole. */
+    private void applyInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < 28) return;
+        android.view.DisplayCutout cut = insets.getDisplayCutout();
+        Rect r = cut == null ? new Rect() : new Rect(cut.getSafeInsetLeft(), cut.getSafeInsetTop(), cut.getSafeInsetRight(), cut.getSafeInsetBottom());
+        hud.setPadding(r.left, r.top, r.right, r.bottom);
+    }
+
+    // ---- interface ------------------------------------------------------
+
+    private void buildHud() {
+        int wrap = ViewGroup.LayoutParams.WRAP_CONTENT, fill = ViewGroup.LayoutParams.MATCH_PARENT;
+        palette = new PaletteView(this, Native.palette(), prefs.getInt("color", 0), index -> {
+            prefs.edit().putInt("color", index).apply();
+            erasing = false;
+            tintEraser();
+            sound.click();
+            game.run(() -> Native.color(index));
+        });
+        int height = getResources().getDisplayMetrics().heightPixels;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ui.dp(58), Math.min(ui.dp(570), height - ui.dp(28)), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        hud.addView(palette, p);
+
+        LinearLayout top = new LinearLayout(this);
+        top.addView(ui.round(R.drawable.ic_photo, R.string.photo, v -> photo()));
+        top.addView(ui.round(R.drawable.ic_hide, R.string.hide_ui, v -> showHud(false)));
+        top.addView(ui.round(R.drawable.ic_towns, R.string.towns, v -> openTowns()));
+        top.addView(ui.round(R.drawable.ic_settings, R.string.settings, v -> openSettings()));
+        FrameLayout.LayoutParams t = new FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP | Gravity.RIGHT);
+        t.setMargins(0, ui.dp(8), ui.dp(8), 0);
+        hud.addView(top, t);
+
+        LinearLayout tools = new LinearLayout(this);
+        undo = ui.round(R.drawable.ic_undo, R.string.undo, v -> game.run(Native::undo));
+        redo = ui.round(R.drawable.ic_redo, R.string.redo, v -> game.run(Native::redo));
+        eraser = ui.round(R.drawable.ic_erase, R.string.erase, v -> toggleEraser());
+        tools.addView(undo);
+        tools.addView(redo);
+        tools.addView(eraser);
+        FrameLayout.LayoutParams b = new FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM | Gravity.RIGHT);
+        b.setMargins(0, 0, ui.dp(8), ui.dp(12));
+        hud.addView(tools, b);
+        onStateChanged(false, false);
+
+        show = ui.round(R.drawable.ic_show, R.string.show_ui, v -> showHud(true));
+        show.setVisibility(View.GONE);
+        FrameLayout.LayoutParams s = new FrameLayout.LayoutParams(ui.dp(46), ui.dp(46), Gravity.TOP | Gravity.RIGHT);
+        s.setMargins(0, ui.dp(13), ui.dp(13), 0);
+        root.addView(show, s);
+
+        if (!prefs.getBoolean("hinted", false)) {
+            hint = ui.text(getString(R.string.hint_tap) + "\n" + getString(R.string.hint_hold) + "\n" + getString(R.string.hint_move), 15, Ui.INK, false);
+            hint.setGravity(Gravity.CENTER);
+            hint.setLineSpacing(ui.dp(3), 1);
+            hint.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(12));
+            hint.setBackground(Ui.shape(0xF2FBF6EC, ui.dp(18)));
+            FrameLayout.LayoutParams h = new FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            h.setMargins(ui.dp(66), 0, ui.dp(16), ui.dp(84));
+            hud.addView(hint, h);
+        }
+        hud.setLayoutParams(new FrameLayout.LayoutParams(fill, fill));
+    }
+
+    private void toggleEraser() {
+        erasing = !erasing;
+        sound.click();
+        tintEraser();
+        final int color = prefs.getInt("color", 0);
+        palette.select(erasing ? -1 : color);
+        final boolean on = erasing;
+        game.run(() -> Native.erase(on));
+    }
+
+    private void tintEraser() {
+        eraser.setBackground(ui.touchable(erasing ? Ui.ACCENT : 0xF2FBF6EC, 24));
+        eraser.setColorFilter(erasing ? 0xFFFFFFFF : Ui.INK);
+    }
+
+    private void showHud(boolean on) {
+        if (on) {
+            hud.setVisibility(View.VISIBLE);
+            hud.animate().alpha(1).setDuration(200).withEndAction(null);
+            show.setVisibility(View.GONE);
+        } else {
+            hud.animate().alpha(0).setDuration(200).withEndAction(() -> {
+                hud.setVisibility(View.INVISIBLE);
+                show.setVisibility(View.VISIBLE);
+                show.setAlpha(0);
+                show.animate().alpha(0.45f).setDuration(300);
+            });
+        }
+    }
+
+    private LinearLayout openSheet(int title) {
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(28));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(ui.text(getString(title), 22, Ui.INK, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ImageView close = ui.round(R.drawable.ic_close, R.string.close, v -> closeSheet());
+        close.setElevation(0);
+        head.addView(close);
+        list.addView(head);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.PAPER);
+        scroll.setClickable(true);
+        scroll.setElevation(ui.dp(12));
+        scroll.setPadding(0, hud.getPaddingTop(), hud.getPaddingRight(), 0);
+        scroll.addView(list);
+
+        removeSheet();
+        scrim = new View(this);
+        scrim.setBackgroundColor(0x55203040);
+        scrim.setOnClickListener(v -> closeSheet());
+        scrim.setAlpha(0);
+        scrim.animate().alpha(1).setDuration(220);
+        root.addView(scrim);
+        int screen = getResources().getDisplayMetrics().widthPixels;
+        int width = Math.min(ui.dp(360), screen * 88 / 100) + hud.getPaddingRight();
+        root.addView(scroll, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
+        scroll.setTranslationX(width);
+        scroll.animate().translationX(0).setDuration(300).setInterpolator(new DecelerateInterpolator(2.4f)).withLayer();
+        sheet = scroll;
+        sound.click();
+        return list;
+    }
+
+    private void closeSheet() {
+        if (sheet == null) return;
+        final View s = sheet, dim = scrim;
+        sheet = null;
+        scrim = null;
+        dim.setClickable(false);
+        dim.animate().alpha(0).setDuration(200).withEndAction(() -> root.removeView(dim));
+        s.animate().translationX(s.getWidth()).setDuration(220).withLayer().withEndAction(() -> root.removeView(s));
+    }
+
+    private void removeSheet() {
+        if (sheet == null) return;
+        root.removeView(sheet);
+        root.removeView(scrim);
+        sheet = null;
+    }
+
+    private void openSettings() {
+        LinearLayout l = openSheet(R.string.settings);
+        l.addView(ui.slider(R.string.time_of_day, prefs.getInt("day", 42), v -> {
+            prefs.edit().putInt("day", v).apply();
+            game.run(() -> Native.day(v / 100f, false));
+        }));
+
+        l.addView(ui.heading(R.string.sound));
+        l.addView(ui.slider(R.string.effects, prefs.getInt("sound", 80), v -> {
+            prefs.edit().putInt("sound", v).apply();
+            sound.setVolume(v / 100f);
+        }));
+        l.addView(ui.slider(R.string.sea, prefs.getInt("ambience", 50), v -> {
+            prefs.edit().putInt("ambience", v).apply();
+            sound.setAmbience(v / 100f);
+        }));
+        l.addView(ui.toggle(R.string.vibration, prefs.getBoolean("vibrate", true), on -> prefs.edit().putBoolean("vibrate", on).apply()));
+
+        l.addView(ui.heading(R.string.graphics));
+        int tier = prefs.getInt("quality", -1);
+        l.addView(ui.row(getString(R.string.quality), getString(QUALITY[tier + 1]), v -> chooseQuality()));
+        l.addView(ui.toggle(R.string.battery_saver, prefs.getBoolean("saver", true), on -> {
+            prefs.edit().putBoolean("saver", on).apply();
+            game.saver = on;
+        }));
+
+        l.addView(ui.heading(R.string.general));
+        l.addView(ui.row(getString(R.string.language), languageName(prefs.getString("lang", "")), v -> chooseLanguage()));
+        l.addView(ui.toggle(R.string.auto_update, prefs.getBoolean("updates", true), on -> prefs.edit().putBoolean("updates", on).apply()));
+        l.addView(ui.row(getString(R.string.version), Updater.version(this), null));
+        l.addView(ui.button(getString(R.string.check_updates), false, v -> {
+            askedForUpdate = true;
+            updater.start();
+        }));
+        l.addView(ui.button(getString(R.string.source_code), false, v -> browse(getString(R.string.source_url))));
+    }
+
+    private void chooseQuality() {
+        String[] names = new String[QUALITY.length];
+        for (int i = 0; i < names.length; i++) names[i] = getString(QUALITY[i]);
+        final int now = prefs.getInt("quality", -1) + 1;
+        new AlertDialog.Builder(this).setTitle(R.string.quality).setSingleChoiceItems(names, now, (d, i) -> {
+            d.dismiss();
+            prefs.edit().putInt("quality", i - 1).putInt("step", 1).apply();
+            game.run(() -> Native.quality(i - 1, 1));
+            openSettings();
+        }).show();
+    }
+
+    private String languageName(String tag) {
+        if (tag.isEmpty()) return getString(R.string.system_language);
+        Locale l = Locale.forLanguageTag(tag);
+        String n = tag.startsWith("zh") ? (tag.endsWith("CN") ? "简体中文" : "繁體中文") : l.getDisplayLanguage(l);
+        return n.substring(0, 1).toUpperCase(l) + n.substring(1);
+    }
+
+    private void chooseLanguage() {
+        String[] names = new String[LANGUAGES.length];
+        int now = 0;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = languageName(LANGUAGES[i]);
+            if (LANGUAGES[i].equals(prefs.getString("lang", ""))) now = i;
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.language).setSingleChoiceItems(names, now, (d, i) -> {
+            d.dismiss();
+            prefs.edit().putString("lang", LANGUAGES[i]).apply();
+            recreate();
+        }).show();
+    }
+
+    // ---- towns ----------------------------------------------------------
+
+    private void openTowns() {
+        final String id = town;
+        // Refresh the picture and the file of the open town before showing the list.
+        game.takeShot(px -> {
+            saveIfNeeded();
+            if (Native.blocks() > 0) towns.savePicture(id, bitmap(px));
+            handler.post(this::showTowns);
+        });
+    }
+
+    private void showTowns() {
+        if (isDestroyed()) return;
+        LinearLayout l = openSheet(R.string.towns);
+        l.addView(ui.button(getString(R.string.new_town), true, v -> switchTown(towns.create(), Native::clear)));
+        l.addView(ui.button(getString(R.string.random_town), false, v -> {
+            final int seed = (int) System.nanoTime();
+            switchTown(towns.create(), () -> Native.surprise(seed));
+        }));
+        l.addView(ui.button(getString(R.string.share_code), false, v -> game.run(() -> {
+            String code = Native.code();
+            handler.post(() -> share(code));
+        })));
+        l.addView(ui.button(getString(R.string.paste_code), false, v -> pasteCode()));
+        l.addView(ui.heading(R.string.saved));
+        LinearLayout row = null;
+        for (String id : towns.list()) {
+            if (row == null || row.getChildCount() == 2) {
+                row = new LinearLayout(this);
+                l.addView(row);
+            }
+            row.addView(card(id), new LinearLayout.LayoutParams(0, ui.dp(150), 1));
+        }
+        if (row != null && row.getChildCount() == 1) {
+            row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        }
+    }
+
+    private View card(String id) {
+        FrameLayout f = new FrameLayout(this);
+        f.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        ImageView v = new ImageView(this);
+        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v.setImageBitmap(BitmapFactory.decodeFile(towns.picture(id).getPath()));
+        boolean open = id.equals(town);
+        v.setBackground(Ui.shape(open ? Ui.ACCENT : Ui.LINE, ui.dp(12)));
+        int edge = ui.dp(open ? 3 : 0);
+        v.setPadding(edge, edge, edge, edge);
+        v.setClipToOutline(true);
+        v.setContentDescription(getString(R.string.towns));
+        v.setOnClickListener(x -> {
+            if (id.equals(town)) {
+                closeSheet();
+                return;
+            }
+            byte[] data = towns.load(id);
+            if (data != null) {
+                towns.open(id);
+                switchTown(id, () -> Native.load(data));
+            }
+        });
+        f.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!open) {
+            ImageView x = ui.round(R.drawable.ic_close, R.string.delete, b -> new AlertDialog.Builder(this)
+                    .setMessage(R.string.delete_question)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.delete, (d, i) -> {
+                        towns.delete(id);
+                        showTowns();
+                    }).show());
+            x.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
+            f.addView(x, new FrameLayout.LayoutParams(ui.dp(34), ui.dp(34), Gravity.TOP | Gravity.RIGHT));
+        }
+        return f;
+    }
+
+    private void switchTown(String id, Runnable load) {
+        closeSheet();
+        game.run(() -> {
+            saveIfNeeded();
+            town = id;
+            load.run();
+        });
+    }
+
+    private void share(String code) {
+        ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        c.setPrimaryClip(ClipData.newPlainText("town", code));
+        toast(getString(R.string.code_copied));
+    }
+
+    private void pasteCode() {
+        ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        ClipData clip = c.getPrimaryClip();
+        CharSequence s = clip == null || clip.getItemCount() == 0 ? "" : clip.getItemAt(0).coerceToText(this);
+        final String code = s.toString().trim();
+        game.run(() -> {
+            saveIfNeeded();
+            // Autosave must write the new town to a file of its own.
+            boolean ok = !code.isEmpty() && Native.loadCode(code);
+            if (ok) town = towns.create();
+            handler.post(() -> {
+                if (ok) closeSheet();
+                else toast(getString(R.string.code_invalid));
+            });
+        });
+    }
+
+    // ---- photo ----------------------------------------------------------
+
+    private void photo() {
+        boolean old = Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29;
+        if (old && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
+            return;
+        }
+        sound.click();
+        curtain.setBackgroundColor(0xFFFFFFFF);
+        curtain.setVisibility(View.VISIBLE);
+        curtain.setAlpha(0.8f);
+        curtain.animate().alpha(0).setDuration(350).withEndAction(() -> curtain.setVisibility(View.GONE));
+        game.takeShot(px -> new Thread(() -> {
+            boolean ok = storePhoto(bitmap(px));
+            handler.post(() -> toast(getString(ok ? R.string.photo_saved : R.string.photo_failed)));
+        }).start());
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) photo();
+    }
+
+    private boolean storePhoto(Bitmap b) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, "town-" + System.currentTimeMillis() + ".png");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        if (Build.VERSION.SDK_INT >= 29) {
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/" + getString(R.string.app_name));
+        }
+        try {
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return false;
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                return out != null && b.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static Bitmap bitmap(int[] px) {
+        return Bitmap.createBitmap(px, 2, px[0], px[0], px[1], Bitmap.Config.ARGB_8888);
+    }
+
+    // ---- events ---------------------------------------------------------
+
+    @Override
+    public void onGameEvent(int type, int level, int color) {
+        switch (type) {
+            case Native.PLACE:
+                sound.place(level, color);
+                if (hint != null) handler.post(this::hideHint);
+                break;
+            case Native.REMOVE:
+                sound.remove(level);
+                break;
+            case Native.SPLASH:
+                sound.splash();
+                break;
+            case Native.HOLD:
+                if (prefs.getBoolean("vibrate", true)) {
+                    handler.post(() -> root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void hideHint() {
+        if (hint == null || Native.blocks() < 3) return;
+        final View h = hint;
+        hint = null;
+        prefs.edit().putBoolean("hinted", true).apply();
+        h.animate().alpha(0).translationY(ui.dp(20)).setDuration(400).withEndAction(() -> hud.removeView(h));
+    }
+
+    @Override
+    public void onStateChanged(boolean canUndo, boolean canRedo) {
+        undo.setEnabled(canUndo);
+        undo.setAlpha(canUndo ? 1 : 0.45f);
+        redo.setEnabled(canRedo);
+        redo.setAlpha(canRedo ? 1 : 0.45f);
+    }
+
+    @Override
+    public void onFirstFrame() {
+        curtain.animate().alpha(0).setDuration(700).withEndAction(() -> curtain.setVisibility(View.GONE));
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    private void browse(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            toast(url);
+        }
+    }
+
+    private final class UpdateListener implements Updater.Listener {
+        @Override
+        public void onFound(String version) {
+            if (isDestroyed()) return;
+            closeSheet();
+            updateScreen = new UpdateScreen(MainActivity.this, ui, version, () -> {
+                updater.cancel();
+                closeScreen();
+            });
+            root.addView(updateScreen);
+        }
+
+        @Override
+        public void onProgress(float p) {
+            if (updateScreen != null) updateScreen.progress(p);
+        }
+
+        @Override
+        public void onInstalling() {
+            if (updateScreen != null) updateScreen.message(R.string.update_installing);
+            game.run(() -> saveIfNeeded());
+        }
+
+        @Override
+        public void onUpToDate() {
+            if (askedForUpdate) toast(getString(R.string.up_to_date));
+            askedForUpdate = false;
+        }
+
+        @Override
+        public void onFailed() {
+            // Quiet at startup: being offline is not an error.
+            if (askedForUpdate || updateScreen != null) toast(getString(R.string.update_failed));
+            askedForUpdate = false;
+            closeScreen();
+        }
+
+        private void closeScreen() {
+            if (updateScreen != null) updateScreen.close();
+            updateScreen = null;
+        }
+    }
+}
