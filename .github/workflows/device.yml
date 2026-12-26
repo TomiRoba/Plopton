@@ -37,9 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 21, image: default }
-          - { api: 34, image: default }
+        api: [21, 34]
+        part: [play, update]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -48,16 +47,16 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK=$ANDROID_HOME; IMAGE="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
+          SDK=$ANDROID_HOME; IMAGE="system-images;android-${{ matrix.api }};default;x86_64"
           yes | $SDK/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "$IMAGE" > /dev/null
           echo no | $SDK/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d pixel
           echo "$SDK/platform-tools" >> $GITHUB_PATH
           nohup $SDK/emulator/emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 > emulator.log 2>&1 &
           timeout 300 sh -c "until [ \"\$($SDK/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 2; done" || { tail -30 emulator.log; exit 1; }
           sleep 5
-      - run: python3 tools/device_test.py build/old.apk build/new.apk shots
+      - run: python3 tools/device_test.py ${{ matrix.part }} build/old.apk build/new.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.api }}
+          name: shots-${{ matrix.api }}-${{ matrix.part }}
           path: shots

@@ -3,9 +3,10 @@
 
     python tools/build_apk.py --version 0.1.0 --update-url http://10.0.2.2:8123/latest.json --out build/old.apk
     python tools/build_apk.py --version 0.1.1 --update-url http://10.0.2.2:8123/latest.json --out build/new.apk
-    python tools/device_test.py build/old.apk build/new.apk shots
+    python tools/device_test.py play build/old.apk build/new.apk shots
+    python tools/device_test.py update build/old.apk build/new.apk shots
 
-The second half offers the new package on a local server and lets the app update
+"update" offers the new package on a local server and lets the app update
 itself. 10.0.2.2 is how an emulator sees its host.
 """
 
@@ -122,12 +123,17 @@ def serve(apk, version):
 
 
 def main():
-    old, new, out = map(Path, sys.argv[1:4])
+    part, (old, new, out) = sys.argv[1], map(Path, sys.argv[2:5])
     d = Device(out)
     adb("uninstall", APP, check=False)
     adb("install", old)
     adb("logcat", "-c")
+    {"play": play, "update": update}[part](d, new)
+    d.check()
+    print("Everything works, version", d.version())
 
+
+def play(d, _):
     d.start()
     time.sleep(6)
     d.shot("1-start")
@@ -156,15 +162,15 @@ def main():
     d.press("Towns")
     d.shot("7-town-list")
     d.press("Close")
-    d.check()
 
+
+def update(d, new):
     serve(new, "0.1.1")
     if d.api >= 26:
         shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
     else:
         shell("settings put secure install_non_market_apps 1")
         shell("settings put global install_non_market_apps 1", check=False)
-    shell(f"am force-stop {APP}")
     d.start()
     time.sleep(5)
     d.shot("8-update")
@@ -182,8 +188,6 @@ def main():
     d.start()
     time.sleep(6)
     d.shot("10-updated")
-    d.check()
-    print("Everything works, version", d.version())
 
 
 if __name__ == "__main__":
