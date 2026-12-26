@@ -2,6 +2,7 @@
 
 use crate::fx::Fx;
 use crate::grid::{Grid, NONE};
+use crate::lessons;
 use crate::mesh::{self, build_chunk, GROUND, PALETTE, REACH, STOREY};
 use crate::render::{Quality, Renderer, Sky, View, POPS};
 use crate::town::{from_code, to_code, Edit, Town, COLORS, LEVELS};
@@ -27,6 +28,8 @@ pub enum Event {
     Splash,
     /// A long press removed a block, worth a short vibration.
     Hold,
+    /// Something from the tutorial was done for the first time.
+    Learned(u8),
 }
 
 struct Pointer {
@@ -137,6 +140,12 @@ pub struct Game {
     auto_quality: bool,
     slow: (u32, u32),
     frames: u32,
+    /// Bit mask of finished lessons, the one being taught, its next block.
+    known: u32,
+    lesson: Option<u8>,
+    ghost: Option<Target>,
+    focus: Option<u32>,
+    looked: f32,
     /// Set on every change, cleared by [`Game::take_unsaved`].
     unsaved: bool,
 }
@@ -184,6 +193,11 @@ impl Game {
             auto_quality: true,
             slow: (0, 0),
             frames: 0,
+            known: 0,
+            lesson: None,
+            ghost: None,
+            focus: None,
+            looked: 0.0,
             unsaved: false,
         }
     }
@@ -273,6 +287,8 @@ impl Game {
         self.pops.clear();
         self.fx.clear();
         self.cursor = None;
+        self.focus = None;
+        self.suggest();
         self.frame_town();
         self.rebuild_all();
     }
@@ -331,12 +347,18 @@ impl Game {
     pub fn place(&mut self, t: Target) -> bool {
         let e = self.town.set(t.cell, t.level, self.color + 1);
         self.changed(e);
+        if e.is_some() {
+            self.learned(lessons::around(&self.grid, &self.town, t.cell));
+        }
         e.is_some()
     }
 
     pub fn remove(&mut self, t: Target) -> bool {
         let e = self.town.set(t.cell, t.level, 0);
         self.changed(e);
+        if e.is_some() {
+            self.learned(1 << lessons::REMOVE);
+        }
         e.is_some()
     }
 
@@ -376,6 +398,55 @@ impl Game {
             }
             self.queue.push_front(k);
         }
+        self.focus = Some(e.cell);
+        self.suggest();
+    }
+
+    // ---- tutorial -------------------------------------------------------
+
+    /// `known` are the lessons which were finished before, as a bit mask.
+    pub fn teach(&mut self, known: u32, lesson: Option<u8>) {
+        self.known = known;
+        self.lesson = lesson.filter(|&l| l < lessons::COUNT);
+        self.looked = 0.0;
+        self.idle = 0.0;
+        self.suggest();
+    }
+
+    /// The block which the current lesson asks for.
+    pub fn ghost(&self) -> Option<Target> {
+        self.ghost
+    }
+
+    fn learned(&mut self, mask: u32) {
+        let new = mask & !self.known;
+        self.known |= new;
+        for l in (0..lessons::COUNT).filter(|l| new >> l & 1 == 1) {
+            self.events.push_back(Event::Learned(l));
+            if self.lesson == Some(l) {
+                self.lesson = None;
+                self.ghost = None;
+            }
+        }
+    }
+
+    fn suggest(&mut self) {
+        self.ghost = None;
+        let Some(lesson) = self.lesson else { return };
+        let t = self.goal.target;
+        let Some(focus) = self.focus.or_else(|| self.grid.cell_at(vec2(t.x, t.z))) else { return };
+        let block = match lesson {
+            lessons::REMOVE => {
+                let c = self.grid.around(focus, 5).into_iter().find(|&c| self.town.top(c) >= 0);
+                c.map(|c| (c, self.town.top(c)))
+            }
+            lessons::LOOK => None,
+            _ => {
+                let side = vec2(self.goal.yaw.sin(), self.goal.yaw.cos());
+                lessons::next(&self.grid, &self.town, lesson, focus, self.color + 1, side)
+            }
+        };
+        self.ghost = block.map(|(cell, level)| Target { cell, level });
     }
 
     fn rebuild_all(&mut self) {
@@ -452,6 +523,7 @@ impl Game {
     pub fn set_color(&mut self, c: u8) {
         self.color = c.min(COLORS as u8 - 1);
         self.erase = false;
+        self.suggest();
     }
 
     pub fn set_erase(&mut self, on: bool) {
@@ -516,6 +588,12 @@ impl Game {
         if self.gesture == Gesture::Press && pos.distance(self.pointers[i].start) > TAP_SLOP_DP * self.density {
             self.gesture = Gesture::Orbit;
             self.cursor = None;
+        }
+        if self.lesson == Some(lessons::LOOK) && self.gesture != Gesture::Press {
+            self.looked += d.length();
+            if self.looked > 260.0 {
+                self.learned(1 << lessons::LOOK);
+            }
         }
         match self.gesture {
             Gesture::Orbit => self.orbit(d),
@@ -603,7 +681,16 @@ impl Game {
         let end = if d.y < -1e-4 { -o.y / d.y } else { 160.0 };
         let top = LEVELS as f32 * STOREY + 2.0;
         let mut t = if o.y > top && d.y < 0.0 { (top - o.y) / d.y } else { 0.0 };
+        // A suggested block can be touched as if it was already there.
+        let ghost = self.ghost.filter(|g| !self.erase && !self.town.solid(g.cell, g.level));
         while t < end.min(200.0) {
+            if let Some(g) = ghost {
+                let p = o + d * t;
+                let inside = p.y >= mesh::floor(g.level).max(0.0) && p.y < mesh::ceil(g.level);
+                if inside && self.grid.cell_at(vec2(p.x, p.z)) == Some(g.cell) {
+                    return Some(Hit { block: None, free: ghost });
+                }
+            }
             if let Some(b) = self.block_at(o + d * t) {
                 let free = self.entered_through(b, o, d);
                 return Some(Hit { block: Some(b), free });
@@ -695,6 +782,7 @@ impl Game {
         self.rebuild(Duration::from_millis(4));
 
         self.fx.mesh.verts.clear();
+        self.draw_ghost();
         self.draw_cursor(dt);
         let (right, up) = (self.cam.right(), self.cam.right().cross(-self.cam.dir()).normalize());
         let birds = if self.day > 0.93 { 0 } else { [3, 6, 10, 14][STEPS[self.step].0 as usize] };
@@ -737,6 +825,32 @@ impl Game {
                 self.frames = 0;
             }
             self.slow = (0, 0);
+        }
+    }
+
+    /// Pulsing glass block where the tutorial wants something to happen.
+    fn draw_ghost(&mut self) {
+        let Some(g) = self.ghost else { return };
+        let cell = &self.grid.cells[g.cell as usize];
+        let solid = self.town.solid(g.cell, g.level);
+        let pulse = 0.5 + 0.5 * (self.time * 4.2).sin();
+        let col = if solid { vec3(1.0, 0.45, 0.35) } else { Vec3::from(mesh::rgb(PALETTE[self.color as usize].0)).lerp(Vec3::ONE, 0.45) };
+        // Around an existing block it has to be larger, otherwise a bit smaller.
+        let k = if solid { 1.06 + 0.05 * pulse } else { 0.93 };
+        let (y0, y1) = (mesh::floor(g.level).max(0.0) + 0.02, mesh::ceil(g.level) + if solid && g.level > 0 { 0.1 } else { 0.0 });
+        let n = cell.corners.len();
+        let ring: Vec<Vec2> =
+            cell.corners.iter().map(|&c| cell.center.lerp(self.grid.corners[c as usize].pos, k)).collect();
+        let at = |i: usize, y: f32| vec3(ring[i % n].x, y, ring[i % n].y);
+        let right = self.cam.right() * 0.02;
+        let m = &mut self.fx.mesh;
+        for i in 0..n {
+            let (a0, b0, a1, b1) = (at(i, y0), at(i + 1, y0), at(i, y1), at(i + 1, y1));
+            m.quad([a0, b0, b1, a1], col, 0.16 + 0.16 * pulse);
+            m.tri([vec3(cell.center.x, y1, cell.center.y), a1, b1], col, 0.24 + 0.2 * pulse);
+            m.line(a0, b0, 0.045, Vec3::ONE, 0.9);
+            m.line(a1, b1, 0.045, Vec3::ONE, 0.9);
+            m.quad([a0 - right, a0 + right, a1 + right, a1 - right], Vec3::ONE, 0.9);
         }
     }
 
@@ -844,6 +958,62 @@ mod tests {
         g.touch_up(1, false);
         assert_eq!(g.blocks(), 1);
         assert!(g.take_unsaved() && !g.take_unsaved());
+    }
+
+    /// Following the glowing block teaches everything, starting on empty water.
+    #[test]
+    fn lessons_can_be_finished() {
+        for start in [Vec2::ZERO, vec2(9.0, -6.0), vec2(-14.0, 3.0)] {
+            let mut g = Game::new();
+            g.resize(1000, 1000);
+            g.goal.target = vec3(start.x, 0.6, start.y);
+            g.cam = g.goal;
+            let mut known = 0;
+            for lesson in 0..lessons::COUNT {
+                if known >> lesson & 1 == 1 {
+                    continue;
+                }
+                if lesson == lessons::ROW {
+                    g.set_color(3);
+                }
+                g.teach(known, Some(lesson));
+                for _ in 0..14 {
+                    if lesson == lessons::LOOK {
+                        g.touch_down(1, 100.0, 100.0);
+                        g.touch_move(1, 200.0, 100.0);
+                        g.touch_move(1, 400.0, 100.0);
+                        g.touch_up(1, false);
+                    } else if let Some(t) = g.ghost() {
+                        assert!(if lesson == lessons::REMOVE { g.remove(t) } else { g.place(t) });
+                    }
+                    while let Some(e) = g.poll_event() {
+                        if let Event::Learned(l) = e {
+                            known |= 1 << l;
+                        }
+                    }
+                    if known >> lesson & 1 == 1 {
+                        break;
+                    }
+                }
+                assert!(known >> lesson & 1 == 1, "lesson {lesson} from {start}, ghost {:?}", g.ghost());
+            }
+        }
+    }
+
+    #[test]
+    fn the_glowing_block_can_be_tapped() {
+        let mut g = Game::new();
+        let c = g.grid.cell_at(Vec2::ZERO).unwrap();
+        for level in 0..3 {
+            g.place(Target { cell: c, level });
+        }
+        g.teach(0, Some(lessons::STILTS));
+        let t = g.ghost().unwrap();
+        assert_eq!(t.level, 2);
+        let m = g.grid.cells[t.cell as usize].center;
+        let from = vec3(m.x * 9.0, 12.0, m.y * 9.0);
+        let to = vec3(m.x, mesh::floor(2) + 0.4, m.y);
+        assert_eq!(g.cast(from, (to - from).normalize()).unwrap().free, Some(t));
     }
 
     #[test]

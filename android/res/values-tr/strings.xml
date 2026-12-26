@@ -49,7 +49,34 @@
     <string name="redo">Yinele</string>
     <string name="erase">Blokları kaldır</string>
     <string name="close">Kapat</string>
-    <string name="hint_tap">İnşa etmek için dokunun</string>
-    <string name="hint_hold">Kaldırmak için basılı tutun</string>
-    <string name="hint_move">Bakınmak için sürükleyin, taşımak ve yakınlaştırmak için iki parmak kullanın</string>
+    <string name="guide">Nasıl inşa edilir</string>
+    <string name="start_tutorial">Öğreticiyi başlat</string>
+    <string name="skip">Atla</string>
+    <string name="tutorial_done">Hepsi bu kadar! Şimdi dilediğini inşa et.</string>
+    <string-array name="lesson_titles">
+        <item>Ada</item>
+        <item>Ev</item>
+        <item>Kaldırma</item>
+        <item>Etrafa bakma</item>
+        <item>Kule</item>
+        <item>Uzun ev</item>
+        <item>Komşular</item>
+        <item>Kazıklar üstünde</item>
+        <item>Geçit</item>
+        <item>Teras</item>
+        <item>Gizli bahçe</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Suda parlayan yere dokun.</item>
+        <item>Adaya dokun, üzerinde bir ev belirir.</item>
+        <item>Bir bloğu kaldırmak için parmağını üzerinde tut.</item>
+        <item>Şehri döndürmek için sürükle. İki parmakla taşı ve yakınlaştır.</item>
+        <item>Komşusuz dört kat üst üste koy, sivri bir çatı çıkar.</item>
+        <item>Aynı renkteki yan yana evler tek çatı altında birleşir.</item>
+        <item>Soldan başka bir renk seç ve yanına inşa et.</item>
+        <item>Üst katın duvarına dokun. Yeni blok kazıkların üstünde suyun üzerinde durur.</item>
+        <item>İki yüksek evi üst katla birleştir, altında bir kemer açılır.</item>
+        <item>Alçak bir evin iki yanını daha yüksek yap. Çatısı terasa dönüşebilir.</item>
+        <item>Boş bir yerin çevresini evlerle kapat, içinde bir bahçe büyür.</item>
+    </string-array>
 </resources>

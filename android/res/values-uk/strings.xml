@@ -49,7 +49,34 @@
     <string name="redo">Повторити</string>
     <string name="erase">Прибирати блоки</string>
     <string name="close">Закрити</string>
-    <string name="hint_tap">Торкніться, щоб будувати</string>
-    <string name="hint_hold">Утримуйте, щоб прибрати</string>
-    <string name="hint_move">Ведіть пальцем, щоб озирнутися, двома — щоб рухати й наближати</string>
+    <string name="guide">Як будувати</string>
+    <string name="start_tutorial">Пройти навчання</string>
+    <string name="skip">Пропустити</string>
+    <string name="tutorial_done">Це все! Тепер будуйте що завгодно.</string>
+    <string-array name="lesson_titles">
+        <item>Острів</item>
+        <item>Дім</item>
+        <item>Прибрати блок</item>
+        <item>Озирнутися</item>
+        <item>Вежа</item>
+        <item>Довгий дім</item>
+        <item>Сусіди</item>
+        <item>Дім на палях</item>
+        <item>Прохід</item>
+        <item>Тераса</item>
+        <item>Таємний сад</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Торкніться місця на воді, що світиться.</item>
+        <item>Торкніться острова, і на ньому з’явиться дім.</item>
+        <item>Утримуйте палець на блоці, щоб прибрати його.</item>
+        <item>Ведіть пальцем, щоб повернути місто. Двома пальцями можна рухати й наближати.</item>
+        <item>Поставте чотири поверхи без сусідів, і виросте гострий дах.</item>
+        <item>Будинки одного кольору поруч зростаються під спільним дахом.</item>
+        <item>Виберіть інший колір ліворуч і побудуйте поруч.</item>
+        <item>Торкніться стіни верхнього поверху. Новий блок повисне над водою на палях.</item>
+        <item>З’єднайте два високі будинки верхнім поверхом, і під ним відкриється арка.</item>
+        <item>Побудуйте вище з двох боків від низького будинку. Його дах може стати терасою.</item>
+        <item>Замкніть кільце будинків навколо порожнього місця, і всередині виросте сад.</item>
+    </string-array>
 </resources>

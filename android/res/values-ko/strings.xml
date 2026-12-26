@@ -49,7 +49,34 @@
     <string name="redo">다시 실행</string>
     <string name="erase">블록 제거</string>
     <string name="close">닫기</string>
-    <string name="hint_tap">탭하여 짓기</string>
-    <string name="hint_hold">길게 눌러 제거</string>
-    <string name="hint_move">드래그하여 둘러보고 두 손가락으로 이동 및 확대</string>
+    <string name="guide">짓는 방법</string>
+    <string name="start_tutorial">튜토리얼 시작</string>
+    <string name="skip">건너뛰기</string>
+    <string name="tutorial_done">이제 끝이에요! 마음껏 지어 보세요.</string>
+    <string-array name="lesson_titles">
+        <item>섬</item>
+        <item>집</item>
+        <item>없애기</item>
+        <item>둘러보기</item>
+        <item>탑</item>
+        <item>긴 집</item>
+        <item>이웃</item>
+        <item>기둥 위의 집</item>
+        <item>통로</item>
+        <item>테라스</item>
+        <item>비밀 정원</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>물 위의 빛나는 곳을 누르세요.</item>
+        <item>섬을 누르면 집이 생겨요.</item>
+        <item>블록을 길게 누르면 없어져요.</item>
+        <item>드래그해서 마을을 돌려 보세요. 두 손가락으로 이동하고 확대할 수 있어요.</item>
+        <item>이웃 없이 4층까지 쌓으면 뾰족한 지붕이 생겨요.</item>
+        <item>같은 색 집을 나란히 지으면 한 지붕으로 이어져요.</item>
+        <item>왼쪽에서 다른 색을 골라 옆에 지으세요.</item>
+        <item>위층 벽을 누르세요. 새 블록이 기둥 위에 떠서 물 위에 놓여요.</item>
+        <item>높은 집 두 채를 위층으로 이으면 아래에 아치가 열려요.</item>
+        <item>낮은 집의 두 면을 더 높게 지으세요. 그 지붕이 테라스가 될 수 있어요.</item>
+        <item>빈 곳을 집으로 빙 둘러싸면 안에 정원이 자라요.</item>
+    </string-array>
 </resources>

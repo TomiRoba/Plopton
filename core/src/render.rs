@@ -19,6 +19,8 @@ pub struct Quality {
     pub shadow_size: i32,
     pub soft_shadows: bool,
     pub reflections: bool,
+    /// Bricks, planks and roof tiles.
+    pub patterns: bool,
     /// Distance up to which small details are drawn.
     pub detail: f32,
 }
@@ -26,10 +28,10 @@ pub struct Quality {
 impl Quality {
     pub fn tier(t: u8) -> Quality {
         match t {
-            0 => Quality { shadow_size: 0, soft_shadows: false, reflections: false, detail: 9.0 },
-            1 => Quality { shadow_size: 512, soft_shadows: false, reflections: false, detail: 13.0 },
-            2 => Quality { shadow_size: 1024, soft_shadows: true, reflections: true, detail: 22.0 },
-            _ => Quality { shadow_size: 2048, soft_shadows: true, reflections: true, detail: 40.0 },
+            0 => Quality { shadow_size: 0, soft_shadows: false, reflections: false, patterns: false, detail: 9.0 },
+            1 => Quality { shadow_size: 512, soft_shadows: false, reflections: false, patterns: true, detail: 13.0 },
+            2 => Quality { shadow_size: 1024, soft_shadows: true, reflections: true, patterns: true, detail: 22.0 },
+            _ => Quality { shadow_size: 2048, soft_shadows: true, reflections: true, patterns: true, detail: 40.0 },
         }
     }
 }
@@ -160,8 +162,8 @@ impl Renderer {
         let soft = quality.soft_shadows;
         let shadows = highp && quality.shadow_size > 0;
         let mut r = Renderer {
-            town: town_program(&gl, shadows, soft, false)?,
-            town_pop: town_program(&gl, shadows, soft, true)?,
+            town: town_program(&gl, shadows, soft, highp && quality.patterns, false)?,
+            town_pop: town_program(&gl, shadows, soft, highp && quality.patterns, true)?,
             caster: program(&gl, &format!("{POP_FN}{CASTER_VS}"), CASTER_FS)?,
             caster_pop: program(&gl, &format!("#define POP\n{POP_FN}{CASTER_VS}"), CASTER_FS)?,
             sky: program(&gl, SKY_VS, SKY_FS)?,
@@ -200,8 +202,8 @@ impl Renderer {
         unsafe {
             self.gl.delete_program(self.town.id);
             self.gl.delete_program(self.town_pop.id);
-            self.town = town_program(&self.gl, on, q.soft_shadows, false)?;
-            self.town_pop = town_program(&self.gl, on, q.soft_shadows, true)?;
+            self.town = town_program(&self.gl, on, q.soft_shadows, self.highp && q.patterns, false)?;
+            self.town_pop = town_program(&self.gl, on, q.soft_shadows, self.highp && q.patterns, true)?;
             self.create_shadow();
         }
         Ok(())
@@ -589,13 +591,16 @@ fn visible(planes: &[Vec4; 6], c: Vec3, r: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(c) + p.w > -r)
 }
 
-unsafe fn town_program(gl: &glow::Context, shadows: bool, soft: bool, pop: bool) -> Result<Program, String> {
+unsafe fn town_program(gl: &glow::Context, shadows: bool, soft: bool, patterns: bool, pop: bool) -> Result<Program, String> {
     let mut d = String::new();
     if shadows {
         d += "#define SHADOWS\n";
     }
     if soft {
         d += "#define SOFT\n";
+    }
+    if patterns {
+        d += "#define PATTERNS\n";
     }
     if pop {
         d += "#define POP\n";
@@ -660,13 +665,16 @@ uniform mat4 uVP, uLight;
 uniform vec3 uSun, uSunCol, uAmbUp, uAmbDown, uEye;
 uniform float uNight, uTime, uMirror;
 varying vec3 vAmb, vSun, vShadow;
-varying vec3 vMisc; // fog, height, strength of roof tile rows
+varying float vFog;
+#ifdef PATTERNS
+varying vec4 vTex; // position in the pattern, strength of joints, variation of stones
+#endif
 void main() {
     vec3 p = wobble(aPos);
     vec3 n = aNrm.xyz * (1.0 / 127.0);
     float m = aNrm.w;
     float leaf = step(2.5, m) * step(m, 3.5);
-    float boat = step(4.5, m);
+    float boat = step(4.5, m) * step(m, 5.5);
     p.x += leaf * sin(uTime * 1.7 + p.x * 2.3 + p.z * 1.7) * 0.014;
     p.y += boat * sin(uTime * 1.3 + p.x * 0.7 + p.z) * 0.018;
     vec3 col = aCol.rgb;
@@ -684,9 +692,22 @@ void main() {
     vSun *= 1.0 - max(lit, lamp);
     vShadow = (uLight * vec4(p + n * 0.045, 1.0)).xyz * 0.5 + 0.5;
     float dist = distance(p, uEye);
-    vMisc.x = smoothstep(45.0, 130.0, dist);
-    vMisc.y = p.y * 13.0;
-    vMisc.z = step(0.5, m) * step(m, 1.5) * 0.13 * clamp(1.5 - dist * 0.055, 0.0, 1.0);
+    vFog = smoothstep(45.0, 130.0, dist);
+#ifdef PATTERNS
+    // Walls and roofs are flat, so the direction along them is the same for all their corners.
+    float u = dot(aPos.xz, normalize(vec2(-n.z, n.x) + vec2(0.0001, 0.0)));
+    float v = aPos.y;
+    vTex = vec4(0.25, 0.25, 0.0, 0.0);
+    if (m > 0.5 && m < 1.5) vTex = vec4(u * 7.0, v * 11.0, 0.17, 0.17);
+    else if (m > 11.5) vTex = vec4(u * 7.0, 0.25, 0.20, 0.05);
+    else if (m > 10.5) vTex = vec4(u * 11.0, v * 17.0, 0.13, 0.20);
+    else if (m > 9.5) vTex = vec4(aPos.x * 4.3, aPos.z * 5.5, 0.09, 0.12);
+    else if (m > 8.5) vTex = vec4(u * 4.6, v * 7.0, 0.15, 0.17);
+    else if (m > 7.5) vTex = vec4(u * 10.0, 0.25, 0.16, 0.09);
+    else if (m > 6.5) vTex = vec4(0.25, v * 13.0, 0.17, 0.05);
+    else if (m > 5.5) vTex = vec4(u * 7.5, v * 17.0, 0.13, 0.17);
+    vTex.zw *= clamp(vec2(1.6, 1.9) - dist * vec2(0.05, 0.04), 0.0, 1.0);
+#endif
     if (uMirror < 0.0) {
         p.x += sin(p.y * 7.0 + uTime * 1.8) * 0.035 * min(p.y, 1.0);
         p.z += sin(p.y * 5.0 + uTime * 1.3) * 0.025 * min(p.y, 1.0);
@@ -697,7 +718,10 @@ void main() {
 
 const TOWN_FS: &str = "
 varying vec3 vAmb, vSun, vShadow;
-varying vec3 vMisc;
+varying float vFog;
+#ifdef PATTERNS
+varying vec4 vTex;
+#endif
 uniform vec3 uFogCol;
 uniform float uSize;
 #ifdef SHADOWS
@@ -727,9 +751,15 @@ float lit() { return 1.0; }
 #endif
 void main() {
     vec3 c = vAmb + vSun * lit();
-    float course = fract(vMisc.y);
-    c *= 1.0 - vMisc.z * smoothstep(0.55, 1.0, course);
-    gl_FragColor = vec4(mix(c, uFogCol, vMisc.x), 1.0);
+#ifdef PATTERNS
+    float row = floor(vTex.y);
+    float x = vTex.x + 0.5 * mod(row, 2.0);
+    float joint = max(smoothstep(0.82, 1.0, abs(fract(x) - 0.5) * 2.0), smoothstep(0.68, 1.0, fract(vTex.y)));
+    vec2 h = fract(vec2(floor(x), row) * vec2(0.1031, 0.2973) + 0.17);
+    h += dot(h, h.yx + 19.19);
+    c *= 1.0 - vTex.z * joint + vTex.w * (fract((h.x + h.y) * h.x) - 0.5);
+#endif
+    gl_FragColor = vec4(mix(c, uFogCol, vFog), 1.0);
 }";
 
 const CASTER_VS: &str = "

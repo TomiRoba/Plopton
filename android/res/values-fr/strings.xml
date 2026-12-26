@@ -49,7 +49,34 @@
     <string name="redo">Rétablir</string>
     <string name="erase">Retirer des blocs</string>
     <string name="close">Fermer</string>
-    <string name="hint_tap">Touchez pour construire</string>
-    <string name="hint_hold">Maintenez pour retirer</string>
-    <string name="hint_move">Glissez pour regarder autour, à deux doigts pour déplacer et zoomer</string>
+    <string name="guide">Comment construire</string>
+    <string name="start_tutorial">Commencer le tutoriel</string>
+    <string name="skip">Passer</string>
+    <string name="tutorial_done">C’est tout ! Construisez maintenant ce que vous voulez.</string>
+    <string-array name="lesson_titles">
+        <item>Île</item>
+        <item>Maison</item>
+        <item>Enlever</item>
+        <item>Regarder autour</item>
+        <item>Tour</item>
+        <item>Longue maison</item>
+        <item>Voisins</item>
+        <item>Sur pilotis</item>
+        <item>Passage</item>
+        <item>Terrasse</item>
+        <item>Jardin secret</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Touchez l’endroit lumineux sur l’eau.</item>
+        <item>Touchez l’île et une maison apparaît.</item>
+        <item>Gardez le doigt sur un bloc pour l’enlever.</item>
+        <item>Faites glisser pour tourner la ville. Avec deux doigts, déplacez et zoomez.</item>
+        <item>Empilez quatre étages sans voisins pour obtenir un toit pointu.</item>
+        <item>Les maisons de même couleur côte à côte se réunissent sous un seul toit.</item>
+        <item>Choisissez une autre couleur à gauche et construisez à côté.</item>
+        <item>Touchez le mur d’un étage. Le nouveau bloc tient au-dessus de l’eau sur des pilotis.</item>
+        <item>Reliez deux hautes maisons par un étage et une arche s’ouvre dessous.</item>
+        <item>Construisez plus haut sur deux côtés d’une maison basse. Son toit peut devenir une terrasse.</item>
+        <item>Fermez un anneau de maisons autour d’un espace vide et un jardin y pousse.</item>
+    </string-array>
 </resources>

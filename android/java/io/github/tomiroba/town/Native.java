@@ -8,7 +8,7 @@ final class Native {
 
     private Native() {}
 
-    static final int PLACE = 0, REMOVE = 1, SPLASH = 2, HOLD = 3;
+    static final int PLACE = 0, REMOVE = 1, SPLASH = 2, HOLD = 3, LEARNED = 4;
     static final int CAN_UNDO = 1, CAN_REDO = 2, ACTIVE = 4;
 
     /** Creates all GL objects, returns an error message or null. */
@@ -29,6 +29,8 @@ final class Native {
     static native void day(float t, boolean now);
     /** @param tier 0..3, or -1 to adapt automatically beginning at step */
     static native void quality(int tier, int step);
+    /** @param known finished lessons as a bit mask, lesson the current one or -1 */
+    static native void teach(int known, int lesson);
     static native int step();
     static native int blocks();
     static native boolean unsaved();

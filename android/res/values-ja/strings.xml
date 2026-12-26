@@ -49,7 +49,34 @@
     <string name="redo">やり直す</string>
     <string name="erase">ブロックを取り除く</string>
     <string name="close">閉じる</string>
-    <string name="hint_tap">タップで建てる</string>
-    <string name="hint_hold">長押しで取り除く</string>
-    <string name="hint_move">ドラッグで見回し、2本指で移動とズーム</string>
+    <string name="guide">建て方</string>
+    <string name="start_tutorial">チュートリアルを始める</string>
+    <string name="skip">スキップ</string>
+    <string name="tutorial_done">これで全部です！あとは自由に建てましょう。</string>
+    <string-array name="lesson_titles">
+        <item>島</item>
+        <item>家</item>
+        <item>取り除く</item>
+        <item>見まわす</item>
+        <item>塔</item>
+        <item>長い家</item>
+        <item>おとなりさん</item>
+        <item>高床の家</item>
+        <item>通り抜け</item>
+        <item>テラス</item>
+        <item>秘密の庭</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>水面の光っている場所をタップします。</item>
+        <item>島をタップすると家が建ちます。</item>
+        <item>ブロックを長押しすると取り除けます。</item>
+        <item>ドラッグで町を回します。2本指で移動と拡大ができます。</item>
+        <item>となりに何もない場所で4階まで積むと、とがった屋根になります。</item>
+        <item>同じ色の家を並べると、ひとつの屋根でつながります。</item>
+        <item>左で別の色を選んで、となりに建てます。</item>
+        <item>上の階の壁をタップします。新しいブロックが柱に支えられて水の上に浮かびます。</item>
+        <item>高い家2軒を上の階でつなぐと、下にアーチが開きます。</item>
+        <item>低い家の2方向を高くすると、その屋根がテラスになることがあります。</item>
+        <item>空き地を家でぐるりと囲むと、中に庭が育ちます。</item>
+    </string-array>
 </resources>

@@ -49,7 +49,34 @@
     <string name="redo">फिर से करें</string>
     <string name="erase">ब्लॉक हटाएँ</string>
     <string name="close">बंद करें</string>
-    <string name="hint_tap">बनाने के लिए टैप करें</string>
-    <string name="hint_hold">हटाने के लिए दबाए रखें</string>
-    <string name="hint_move">देखने के लिए खींचें, खिसकाने और ज़ूम के लिए दो उँगलियाँ इस्तेमाल करें</string>
+    <string name="guide">कैसे बनाएँ</string>
+    <string name="start_tutorial">ट्यूटोरियल शुरू करें</string>
+    <string name="skip">छोड़ें</string>
+    <string name="tutorial_done">बस इतना ही! अब जो चाहें बनाइए।</string>
+    <string-array name="lesson_titles">
+        <item>द्वीप</item>
+        <item>घर</item>
+        <item>हटाना</item>
+        <item>चारों ओर देखें</item>
+        <item>मीनार</item>
+        <item>लंबा घर</item>
+        <item>पड़ोसी</item>
+        <item>खंभों पर घर</item>
+        <item>रास्ता</item>
+        <item>छत का आँगन</item>
+        <item>गुप्त बगीचा</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>पानी पर चमकती जगह पर टैप करें।</item>
+        <item>द्वीप पर टैप करें और उस पर घर बन जाएगा।</item>
+        <item>किसी ब्लॉक को हटाने के लिए उस पर उँगली दबाए रखें।</item>
+        <item>शहर घुमाने के लिए खींचें। दो उँगलियों से हिलाएँ और ज़ूम करें।</item>
+        <item>बिना पड़ोसी के चार मंज़िलें बनाएँ और नुकीली छत बन जाएगी।</item>
+        <item>एक ही रंग के पास-पास बने घर एक छत के नीचे जुड़ जाते हैं।</item>
+        <item>बाईं ओर दूसरा रंग चुनें और बगल में बनाएँ।</item>
+        <item>ऊपरी मंज़िल की दीवार पर टैप करें। नया ब्लॉक खंभों पर पानी के ऊपर टिकेगा।</item>
+        <item>दो ऊँचे घरों को ऊपरी मंज़िल से जोड़ें और नीचे मेहराब खुल जाएगी।</item>
+        <item>नीचे घर के दो ओर ऊँचा बनाएँ। उसकी छत खुला आँगन बन सकती है।</item>
+        <item>खाली जगह के चारों ओर घरों का घेरा बनाएँ और अंदर बगीचा उग आएगा।</item>
+    </string-array>
 </resources>

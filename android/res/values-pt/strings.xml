@@ -49,7 +49,34 @@
     <string name="redo">Refazer</string>
     <string name="erase">Remover blocos</string>
     <string name="close">Fechar</string>
-    <string name="hint_tap">Toque para construir</string>
-    <string name="hint_hold">Segure para remover</string>
-    <string name="hint_move">Arraste para olhar em volta, use dois dedos para mover e ampliar</string>
+    <string name="guide">Como construir</string>
+    <string name="start_tutorial">Começar o tutorial</string>
+    <string name="skip">Pular</string>
+    <string name="tutorial_done">É tudo! Agora construa o que quiser.</string>
+    <string-array name="lesson_titles">
+        <item>Ilha</item>
+        <item>Casa</item>
+        <item>Remover</item>
+        <item>Olhar em volta</item>
+        <item>Torre</item>
+        <item>Casa comprida</item>
+        <item>Vizinhos</item>
+        <item>Sobre estacas</item>
+        <item>Passagem</item>
+        <item>Terraço</item>
+        <item>Jardim secreto</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Toque no lugar que brilha na água.</item>
+        <item>Toque na ilha e uma casa aparece.</item>
+        <item>Mantenha o dedo em um bloco para removê-lo.</item>
+        <item>Arraste para girar a cidade. Use dois dedos para mover e ampliar.</item>
+        <item>Empilhe quatro andares sem vizinhos e surge um telhado pontudo.</item>
+        <item>Casas da mesma cor lado a lado se unem sob um só telhado.</item>
+        <item>Escolha outra cor à esquerda e construa ao lado.</item>
+        <item>Toque na parede de um andar alto. O novo bloco fica sobre a água, apoiado em estacas.</item>
+        <item>Ligue duas casas altas com um andar superior e um arco se abre embaixo.</item>
+        <item>Construa mais alto em dois lados de uma casa baixa. O telhado dela pode virar terraço.</item>
+        <item>Feche um anel de casas em volta de um espaço vazio e um jardim cresce dentro.</item>
+    </string-array>
 </resources>

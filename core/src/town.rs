@@ -37,6 +37,11 @@ impl Town {
         }
     }
 
+    /// Same blocks without the undo history.
+    pub fn copy(&self) -> Self {
+        Town { blocks: self.blocks.clone(), garden: self.garden.clone(), count: self.count, undo: Vec::new(), redo: Vec::new() }
+    }
+
     pub fn get(&self, cell: u32, level: i32) -> u8 {
         if cell == NONE || level < 0 || level >= LEVELS as i32 {
             return 0;

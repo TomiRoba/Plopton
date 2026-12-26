@@ -49,7 +49,34 @@
     <string name="redo">Ripeti</string>
     <string name="erase">Rimuovi blocchi</string>
     <string name="close">Chiudi</string>
-    <string name="hint_tap">Tocca per costruire</string>
-    <string name="hint_hold">Tieni premuto per rimuovere</string>
-    <string name="hint_move">Trascina per guardarti intorno, con due dita sposti e ingrandisci</string>
+    <string name="guide">Come costruire</string>
+    <string name="start_tutorial">Inizia il tutorial</string>
+    <string name="skip">Salta</string>
+    <string name="tutorial_done">È tutto! Ora costruisci quello che vuoi.</string>
+    <string-array name="lesson_titles">
+        <item>Isola</item>
+        <item>Casa</item>
+        <item>Togliere</item>
+        <item>Guardarsi intorno</item>
+        <item>Torre</item>
+        <item>Casa lunga</item>
+        <item>Vicini</item>
+        <item>Su palafitte</item>
+        <item>Passaggio</item>
+        <item>Terrazza</item>
+        <item>Giardino segreto</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Tocca il punto luminoso sull’acqua.</item>
+        <item>Tocca l’isola e comparirà una casa.</item>
+        <item>Tieni il dito su un blocco per toglierlo.</item>
+        <item>Trascina per ruotare la città. Con due dita sposti e ingrandisci.</item>
+        <item>Impila quattro piani senza vicini e avrai un tetto a punta.</item>
+        <item>Le case dello stesso colore affiancate si uniscono sotto un solo tetto.</item>
+        <item>Scegli un altro colore a sinistra e costruisci accanto.</item>
+        <item>Tocca il muro di un piano alto. Il nuovo blocco resta sull’acqua, sostenuto da pali.</item>
+        <item>Unisci due case alte con un piano superiore e sotto si aprirà un arco.</item>
+        <item>Costruisci più in alto su due lati di una casa bassa. Il suo tetto può diventare una terrazza.</item>
+        <item>Chiudi un anello di case attorno a uno spazio vuoto e dentro crescerà un giardino.</item>
+    </string-array>
 </resources>

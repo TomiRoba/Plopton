@@ -49,7 +49,34 @@
     <string name="redo">Ponów</string>
     <string name="erase">Usuwaj bloki</string>
     <string name="close">Zamknij</string>
-    <string name="hint_tap">Dotknij, aby budować</string>
-    <string name="hint_hold">Przytrzymaj, aby usunąć</string>
-    <string name="hint_move">Przeciągnij, aby się rozejrzeć, dwoma palcami przesuwaj i przybliżaj</string>
+    <string name="guide">Jak budować</string>
+    <string name="start_tutorial">Zacznij samouczek</string>
+    <string name="skip">Pomiń</string>
+    <string name="tutorial_done">To wszystko! Teraz buduj, co chcesz.</string>
+    <string-array name="lesson_titles">
+        <item>Wyspa</item>
+        <item>Dom</item>
+        <item>Usuwanie</item>
+        <item>Rozejrzyj się</item>
+        <item>Wieża</item>
+        <item>Długi dom</item>
+        <item>Sąsiedzi</item>
+        <item>Na palach</item>
+        <item>Przejście</item>
+        <item>Taras</item>
+        <item>Tajemny ogród</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Dotknij świecącego miejsca na wodzie.</item>
+        <item>Dotknij wyspy, a pojawi się na niej dom.</item>
+        <item>Przytrzymaj palec na bloku, aby go usunąć.</item>
+        <item>Przeciągnij, aby obrócić miasto. Dwoma palcami przesuwasz i przybliżasz.</item>
+        <item>Ustaw cztery piętra bez sąsiadów, a wyrośnie spiczasty dach.</item>
+        <item>Domy tego samego koloru obok siebie łączą się pod jednym dachem.</item>
+        <item>Wybierz inny kolor po lewej i zbuduj obok.</item>
+        <item>Dotknij ściany wyższego piętra. Nowy blok stanie nad wodą na palach.</item>
+        <item>Połącz dwa wysokie domy górnym piętrem, a pod nim otworzy się łuk.</item>
+        <item>Zbuduj wyżej z dwóch stron niskiego domu. Jego dach może stać się tarasem.</item>
+        <item>Zamknij pierścień domów wokół pustego miejsca, a w środku wyrośnie ogród.</item>
+    </string-array>
 </resources>

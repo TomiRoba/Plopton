@@ -89,6 +89,7 @@ export!(Java_io_github_tomiroba_town_Native_poll(env) -> jint {
         Some(Event::Remove { level }) => 1 << 16 | i32::from(level) << 8,
         Some(Event::Splash) => 2 << 16,
         Some(Event::Hold) => 3 << 16,
+        Some(Event::Learned(l)) => 4 << 16 | i32::from(l) << 8,
     })
 });
 
@@ -115,6 +116,10 @@ export!(Java_io_github_tomiroba_town_Native_day(env, t: jfloat, now: jboolean) {
 export!(Java_io_github_tomiroba_town_Native_step(env) -> jint { with(|g| g.quality_step() as jint) });
 export!(Java_io_github_tomiroba_town_Native_blocks(env) -> jint { with(|g| g.blocks() as jint) });
 export!(Java_io_github_tomiroba_town_Native_unsaved(env) -> jboolean { with(|g| jboolean::from(g.take_unsaved())) });
+
+export!(Java_io_github_tomiroba_town_Native_teach(env, known: jint, lesson: jint) {
+    with(|g| g.teach(known as u32, u8::try_from(lesson).ok()));
+});
 
 export!(Java_io_github_tomiroba_town_Native_quality(env, tier: jint, step: jint) {
     with(|g| g.set_quality(u8::try_from(tier).ok(), step.max(0) as usize));

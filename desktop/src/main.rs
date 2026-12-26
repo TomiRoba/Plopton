@@ -5,6 +5,7 @@
 //! town-desktop --shot out.png ...  render one picture and quit
 //!   --seed 4  --day 0.42  --view yaw,pitch,dist  --size 1080x1920
 //!   --tap x,y --after 5  build a block and stop some frames later
+//!   --lesson 0..10   the result of one lesson of the tutorial, --ghost its next step
 //!   --quality 0..3  --frames 90  --code <shared town>  --empty
 //! ```
 
@@ -15,7 +16,7 @@ use glutin::surface::{GlSurface, Surface, SwapInterval, WindowSurface};
 use glutin_winit::{DisplayBuilder, GlWindow};
 use std::num::NonZeroU32;
 use std::time::Instant;
-use town_core::Game;
+use town_core::{lessons, Game};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -48,6 +49,34 @@ impl App {
 
     fn num<T: std::str::FromStr>(&self, name: &str, default: T) -> T {
         self.arg(name).and_then(|v| v.parse().ok()).unwrap_or(default)
+    }
+
+    /// Builds what a lesson teaches, by doing what it asks for.
+    fn lesson(&mut self, n: u8) {
+        let color = self.num("--color", 0);
+        self.game.set_color(color);
+        self.game.teach(0, Some(n));
+        let steps = match n {
+            lessons::ROW => 4,
+            lessons::REMOVE => 3,
+            _ => 20,
+        };
+        for i in 0..self.num("--steps", steps) {
+            if n == lessons::ROW {
+                // The neighbour needs another colour.
+                self.game.set_color(if i < 2 { color } else { self.num("--second", 8) });
+                self.game.teach(0, Some(if i < 2 { lessons::HOUSE } else { n }));
+            }
+            if n == lessons::REMOVE {
+                self.game.teach(0, Some(lessons::TOWER));
+            }
+            let Some(t) = self.game.ghost() else { break };
+            self.game.place(t);
+        }
+        let ghost = n == lessons::REMOVE || self.args.iter().any(|a| a == "--ghost");
+        self.game.teach(0, ghost.then_some(n));
+        let save = self.game.save();
+        self.game.load(&save);
     }
 
     fn shot(&mut self, path: &str) {
@@ -120,6 +149,8 @@ impl ApplicationHandler for App {
         self.game.set_density(if shot.is_some() { 1.0 } else { window.scale_factor() as f32 });
         if let Some(code) = self.arg("--code").map(str::to_owned) {
             assert!(self.game.load_code(&code), "bad code");
+        } else if let Some(n) = self.arg("--lesson").and_then(|n| n.parse().ok()) {
+            self.lesson(n);
         } else if !self.args.iter().any(|a| a == "--empty") {
             self.game.surprise(self.num("--seed", 4));
         }

@@ -49,7 +49,34 @@
     <string name="redo">Wiederholen</string>
     <string name="erase">Blöcke entfernen</string>
     <string name="close">Schließen</string>
-    <string name="hint_tap">Tippen zum Bauen</string>
-    <string name="hint_hold">Halten zum Entfernen</string>
-    <string name="hint_move">Ziehen zum Umsehen, mit zwei Fingern bewegen und zoomen</string>
+    <string name="guide">So wird gebaut</string>
+    <string name="start_tutorial">Einführung starten</string>
+    <string name="skip">Überspringen</string>
+    <string name="tutorial_done">Das war alles! Jetzt bau, was du willst.</string>
+    <string-array name="lesson_titles">
+        <item>Insel</item>
+        <item>Haus</item>
+        <item>Entfernen</item>
+        <item>Umsehen</item>
+        <item>Turm</item>
+        <item>Langes Haus</item>
+        <item>Nachbarn</item>
+        <item>Auf Stelzen</item>
+        <item>Durchgang</item>
+        <item>Terrasse</item>
+        <item>Geheimer Garten</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Tippe auf die leuchtende Stelle im Wasser.</item>
+        <item>Tippe auf die Insel, dann steht dort ein Haus.</item>
+        <item>Halte den Finger auf einen Block, um ihn zu entfernen.</item>
+        <item>Ziehe, um die Stadt zu drehen. Mit zwei Fingern verschiebst und zoomst du.</item>
+        <item>Staple vier Stockwerke ohne Nachbarn, dann wächst ein spitzes Dach.</item>
+        <item>Häuser gleicher Farbe nebeneinander wachsen unter einem Dach zusammen.</item>
+        <item>Wähle links eine andere Farbe und baue daneben.</item>
+        <item>Tippe auf die Wand eines oberen Stockwerks. Der neue Block steht auf Stelzen über dem Wasser.</item>
+        <item>Verbinde zwei hohe Häuser mit einem oberen Stockwerk, darunter öffnet sich ein Bogen.</item>
+        <item>Baue an zwei Seiten eines niedrigen Hauses höher. Sein Dach kann zur Terrasse werden.</item>
+        <item>Schließe einen Ring aus Häusern um eine freie Stelle, dann wächst innen ein Garten.</item>
+    </string-array>
 </resources>

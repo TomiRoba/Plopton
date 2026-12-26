@@ -49,7 +49,34 @@
     <string name="redo">Redo</string>
     <string name="erase">Remove blocks</string>
     <string name="close">Close</string>
-    <string name="hint_tap">Tap to build</string>
-    <string name="hint_hold">Hold to remove</string>
-    <string name="hint_move">Drag to look around, use two fingers to move and zoom</string>
+    <string name="guide">How to build</string>
+    <string name="start_tutorial">Start the tutorial</string>
+    <string name="skip">Skip</string>
+    <string name="tutorial_done">That is everything! Now build whatever you like.</string>
+    <string-array name="lesson_titles">
+        <item>Island</item>
+        <item>House</item>
+        <item>Take away</item>
+        <item>Look around</item>
+        <item>Tower</item>
+        <item>Long house</item>
+        <item>Neighbours</item>
+        <item>On stilts</item>
+        <item>Passage</item>
+        <item>Terrace</item>
+        <item>Secret garden</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Tap the glowing spot on the water.</item>
+        <item>Tap the island and a house appears on it.</item>
+        <item>Hold your finger on a block to remove it.</item>
+        <item>Drag to turn the town. Use two fingers to move and zoom.</item>
+        <item>Stack four storeys without neighbours to get a pointed roof.</item>
+        <item>Houses of one colour side by side grow together under one roof.</item>
+        <item>Choose another colour on the left and build next door.</item>
+        <item>Tap the wall of an upper floor. The new block hangs over the water on stilts.</item>
+        <item>Join two tall houses with an upper floor and an archway opens below.</item>
+        <item>Build higher on two sides of a low house. Its roof can become a terrace.</item>
+        <item>Close a ring of houses around an empty spot and a garden grows inside.</item>
+    </string-array>
 </resources>

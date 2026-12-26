@@ -84,6 +84,12 @@ class Device:
                 return True
         return False
 
+    def expect(self, label):
+        if not self.wait_for(label, 10):
+            self.shot("failed")
+            self.check()
+            sys.exit(f"{label} did not appear")
+
     def open(self, button, marker):
         """Opens a panel; emulators without a GPU may need a moment."""
         for _ in range(3):
@@ -155,6 +161,17 @@ def play(d, _):
     d.start()
     time.sleep(6)
     d.shot("1-start")
+    # The tutorial moves on when the player does what it asks for.
+    d.press("Island", tries=8)
+    d.tap(d.w * .5, d.h * .5)
+    d.expect("House")
+    d.tap(d.w * .5, d.h * .49)
+    d.expect("Take away")
+    d.shot("1-tutorial")
+    x, y = int(d.w * .5), int(d.h * .47)
+    shell(f"input swipe {x} {y} {x} {y} 900")
+    d.expect("Look around")
+    d.press("Close")
     for x, y in [(.5, .5), (.5, .5), (.5, .49), (.62, .52), (.62, .52), (.42, .56), (.42, .55), (.55, .58)]:
         d.tap(d.w * x, d.h * y)
         time.sleep(0.4)
@@ -163,6 +180,9 @@ def play(d, _):
     shell(f"input swipe {d.w * .7:.0f} {d.h * .6:.0f} {d.w * .4:.0f} {d.h * .55:.0f} 400")
     time.sleep(1)
     d.press("Undo")
+    d.open("How to build", "Start the tutorial")
+    d.shot("3-guide")
+    d.press("Close")
     d.open("Settings", "Time of day")
     d.shot("3-settings")
     d.press("Close")

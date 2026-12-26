@@ -49,7 +49,34 @@
     <string name="redo">重做</string>
     <string name="erase">移除方块</string>
     <string name="close">关闭</string>
-    <string name="hint_tap">点按建造</string>
-    <string name="hint_hold">长按移除</string>
-    <string name="hint_move">拖动环视，双指移动和缩放</string>
+    <string name="guide">建造方法</string>
+    <string name="start_tutorial">开始教程</string>
+    <string name="skip">跳过</string>
+    <string name="tutorial_done">全部学会了！现在随心建造吧。</string>
+    <string-array name="lesson_titles">
+        <item>小岛</item>
+        <item>房子</item>
+        <item>移除</item>
+        <item>环顾四周</item>
+        <item>高塔</item>
+        <item>长屋</item>
+        <item>邻居</item>
+        <item>高脚屋</item>
+        <item>通道</item>
+        <item>露台</item>
+        <item>秘密花园</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>点按水面上发光的位置。</item>
+        <item>点按小岛，上面就会出现房子。</item>
+        <item>长按方块即可移除。</item>
+        <item>拖动可旋转小镇，用两根手指移动和缩放。</item>
+        <item>在没有邻居的地方叠四层，就会出现尖顶。</item>
+        <item>相同颜色的房子并排时会连在同一个屋顶下。</item>
+        <item>在左侧选择另一种颜色，然后建在旁边。</item>
+        <item>点按上层的墙面，新方块会由木桩撑着悬在水上。</item>
+        <item>用上层把两座高房子连起来，下面就会出现拱门。</item>
+        <item>在矮房子的两侧建得更高，它的屋顶可能会变成露台。</item>
+        <item>用房子把一块空地围起来，里面就会长出花园。</item>
+    </string-array>
 </resources>

@@ -79,7 +79,7 @@ final class Ui {
         v.setOnClickListener(l);
         springy(v);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(46), dp(46));
-        p.setMargins(dp(5), dp(5), dp(5), dp(5));
+        p.setMargins(dp(4), dp(5), dp(4), dp(5));
         v.setLayoutParams(p);
         return v;
     }
@@ -90,6 +90,15 @@ final class Ui {
         v.setTextSize(sp);
         v.setTextColor(color);
         if (bold) v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return v;
+    }
+
+    /** Picture with round corners. */
+    ImageView picture() {
+        ImageView v = new ImageView(c);
+        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v.setBackground(shape(LINE, dp(14)));
+        v.setClipToOutline(true);
         return v;
     }
 

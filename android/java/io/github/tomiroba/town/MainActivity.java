@@ -54,7 +54,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private PaletteView palette;
     private ImageView undo, redo, eraser, show;
     private View curtain, sheet, scrim;
-    private TextView hint;
+    private Coach coach;
     private Updater updater;
     private UpdateScreen updateScreen;
     private boolean askedForUpdate, erasing;
@@ -118,6 +118,11 @@ public final class MainActivity extends Activity implements GameView.Listener {
             return insets;
         });
 
+        // Beginners are taught at once, a started tutorial goes on after a break.
+        int lesson = prefs.getInt("lesson", Native.blocks() == 0 ? 0 : -1);
+        if (lesson >= 0) coach.start(prefs.getInt("known", 0), lesson, false);
+        else game.run(() -> Native.teach(prefs.getInt("known", 0), -1));
+
         updater = new Updater(this, new UpdateListener());
         if (state == null) {
             String version = Updater.version(this);
@@ -149,6 +154,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
     @Override
     protected void onDestroy() {
         updater.release();
+        coach.release();
         sound.release();
         super.onDestroy();
     }
@@ -209,6 +215,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         hud.addView(palette, paletteSize());
 
         LinearLayout top = new LinearLayout(this);
+        top.addView(ui.round(R.drawable.ic_guide, R.string.guide, v -> openGuide()));
         top.addView(ui.round(R.drawable.ic_photo, R.string.photo, v -> photo()));
         top.addView(ui.round(R.drawable.ic_hide, R.string.hide_ui, v -> showHud(false)));
         top.addView(ui.round(R.drawable.ic_towns, R.string.towns, v -> openTowns()));
@@ -235,16 +242,21 @@ public final class MainActivity extends Activity implements GameView.Listener {
         s.setMargins(0, ui.dp(13), ui.dp(13), 0);
         root.addView(show, s);
 
-        if (!prefs.getBoolean("hinted", false)) {
-            hint = ui.text(getString(R.string.hint_tap) + "\n" + getString(R.string.hint_hold) + "\n" + getString(R.string.hint_move), 15, Ui.INK, false);
-            hint.setGravity(Gravity.CENTER);
-            hint.setLineSpacing(ui.dp(3), 1);
-            hint.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(12));
-            hint.setBackground(Ui.shape(0xF2FBF6EC, ui.dp(18)));
-            FrameLayout.LayoutParams h = new FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            h.setMargins(ui.dp(66), 0, ui.dp(66), ui.dp(84));
-            hud.addView(hint, h);
-        }
+        coach = new Coach(this, ui, new Coach.Listener() {
+            @Override
+            public void onLesson(int lesson) {
+                // Only the whole tutorial goes on after a restart.
+                prefs.edit().putInt("lesson", coach.single() ? -1 : lesson).apply();
+                final int known = prefs.getInt("known", 0) & (lesson < 0 ? -1 : ~(1 << lesson));
+                game.run(() -> Native.teach(known, lesson));
+            }
+
+            @Override
+            public void onFinished(boolean everything) {
+                if (everything) toast(getString(R.string.tutorial_done));
+            }
+        });
+        hud.addView(coach, new FrameLayout.LayoutParams(fill, fill));
         hud.setLayoutParams(new FrameLayout.LayoutParams(fill, fill));
     }
 
@@ -259,6 +271,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
         super.onConfigurationChanged(c);
         closeSheet();
         palette.setLayoutParams(paletteSize());
+        coach.place();
     }
 
     private void toggleEraser() {
@@ -412,6 +425,50 @@ public final class MainActivity extends Activity implements GameView.Listener {
             prefs.edit().putString("lang", LANGUAGES[i]).apply();
             recreate();
         }).show();
+    }
+
+    // ---- guide ----------------------------------------------------------
+
+    /** Everything blocks can turn into. A tap on an entry shows how it is done. */
+    private void openGuide() {
+        LinearLayout l = openSheet(R.string.guide);
+        l.addView(ui.button(getString(R.string.start_tutorial), true, v -> {
+            closeSheet();
+            prefs.edit().putInt("known", 0).apply();
+            // The tutorial begins on empty water, the open town stays as it is.
+            if (Native.blocks() > 0) switchTown(towns.create(), Native::clear);
+            coach.start(0, 0, false);
+        }));
+        String[] titles = getResources().getStringArray(R.array.lesson_titles);
+        String[] texts = getResources().getStringArray(R.array.lesson_texts);
+        int known = prefs.getInt("known", 0);
+        for (int i = 0; i < Coach.COUNT; i++) {
+            final int lesson = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, ui.dp(8), 0, ui.dp(8));
+            row.setBackground(ui.touchable(Ui.PAPER, 14));
+            row.setOnClickListener(v -> {
+                closeSheet();
+                coach.start(prefs.getInt("known", 0), lesson, true);
+            });
+            ImageView picture = ui.picture();
+            picture.setImageResource(Coach.PICTURES[i]);
+            row.addView(picture, new LinearLayout.LayoutParams(ui.dp(92), ui.dp(76)));
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setPadding(ui.dp(12), 0, 0, 0);
+            words.addView(ui.text(titles[i], 16, Ui.INK, true));
+            words.addView(ui.text(texts[i], 13, Ui.SOFT, false));
+            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if ((known >> i & 1) == 1) {
+                ImageView check = new ImageView(this);
+                check.setImageResource(R.drawable.ic_check);
+                check.setColorFilter(0xFF6FB56A);
+                row.addView(check, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
+            }
+            l.addView(row);
+        }
     }
 
     // ---- towns ----------------------------------------------------------
@@ -577,13 +634,15 @@ public final class MainActivity extends Activity implements GameView.Listener {
         switch (type) {
             case Native.PLACE:
                 sound.place(level, color);
-                if (hint != null) handler.post(this::hideHint);
                 break;
             case Native.REMOVE:
                 sound.remove(level);
                 break;
             case Native.SPLASH:
                 sound.splash();
+                break;
+            case Native.LEARNED:
+                handler.post(() -> learned(level));
                 break;
             case Native.HOLD:
                 if (prefs.getBoolean("vibrate", true)) {
@@ -595,12 +654,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
         }
     }
 
-    private void hideHint() {
-        if (hint == null || Native.blocks() < 3) return;
-        final View h = hint;
-        hint = null;
-        prefs.edit().putBoolean("hinted", true).apply();
-        h.animate().alpha(0).translationY(ui.dp(20)).setDuration(400).withEndAction(() -> hud.removeView(h));
+    private void learned(int lesson) {
+        prefs.edit().putInt("known", prefs.getInt("known", 0) | 1 << lesson).apply();
+        coach.learned(lesson);
+        if (coach.lesson() == lesson) sound.click();
     }
 
     @Override

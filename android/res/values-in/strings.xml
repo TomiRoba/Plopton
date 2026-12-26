@@ -49,7 +49,34 @@
     <string name="redo">Ulangi</string>
     <string name="erase">Hapus blok</string>
     <string name="close">Tutup</string>
-    <string name="hint_tap">Ketuk untuk membangun</string>
-    <string name="hint_hold">Tahan untuk menghapus</string>
-    <string name="hint_move">Seret untuk melihat sekeliling, pakai dua jari untuk menggeser dan memperbesar</string>
+    <string name="guide">Cara membangun</string>
+    <string name="start_tutorial">Mulai tutorial</string>
+    <string name="skip">Lewati</string>
+    <string name="tutorial_done">Itu saja! Sekarang bangun apa pun yang kamu suka.</string>
+    <string-array name="lesson_titles">
+        <item>Pulau</item>
+        <item>Rumah</item>
+        <item>Menghapus</item>
+        <item>Melihat sekitar</item>
+        <item>Menara</item>
+        <item>Rumah panjang</item>
+        <item>Tetangga</item>
+        <item>Di atas tiang</item>
+        <item>Lorong</item>
+        <item>Teras</item>
+        <item>Taman rahasia</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Ketuk tempat yang bersinar di air.</item>
+        <item>Ketuk pulau dan sebuah rumah akan muncul.</item>
+        <item>Tahan jari di atas blok untuk menghapusnya.</item>
+        <item>Geser untuk memutar kota. Gunakan dua jari untuk memindahkan dan memperbesar.</item>
+        <item>Susun empat lantai tanpa tetangga untuk mendapat atap runcing.</item>
+        <item>Rumah berwarna sama yang berdampingan menyatu di bawah satu atap.</item>
+        <item>Pilih warna lain di kiri dan bangun di sebelahnya.</item>
+        <item>Ketuk dinding lantai atas. Blok baru berdiri di atas air dengan tiang.</item>
+        <item>Hubungkan dua rumah tinggi dengan lantai atas dan lengkungan terbuka di bawahnya.</item>
+        <item>Bangun lebih tinggi di dua sisi rumah rendah. Atapnya bisa menjadi teras.</item>
+        <item>Tutup lingkaran rumah di sekitar tempat kosong dan taman tumbuh di dalamnya.</item>
+    </string-array>
 </resources>

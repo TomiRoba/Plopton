@@ -49,7 +49,34 @@
     <string name="redo">Повторить</string>
     <string name="erase">Убирать блоки</string>
     <string name="close">Закрыть</string>
-    <string name="hint_tap">Коснитесь, чтобы строить</string>
-    <string name="hint_hold">Удерживайте, чтобы убрать</string>
-    <string name="hint_move">Ведите пальцем, чтобы осмотреться, двумя — чтобы двигать и приближать</string>
+    <string name="guide">Как строить</string>
+    <string name="start_tutorial">Пройти обучение</string>
+    <string name="skip">Пропустить</string>
+    <string name="tutorial_done">Это всё! Теперь стройте что угодно.</string>
+    <string-array name="lesson_titles">
+        <item>Остров</item>
+        <item>Дом</item>
+        <item>Убрать блок</item>
+        <item>Осмотреться</item>
+        <item>Башня</item>
+        <item>Длинный дом</item>
+        <item>Соседи</item>
+        <item>Дом на сваях</item>
+        <item>Проход</item>
+        <item>Терраса</item>
+        <item>Тайный сад</item>
+    </string-array>
+    <string-array name="lesson_texts">
+        <item>Коснитесь светящегося места на воде.</item>
+        <item>Коснитесь острова, и на нём появится дом.</item>
+        <item>Удерживайте палец на блоке, чтобы убрать его.</item>
+        <item>Ведите пальцем, чтобы повернуть город. Двумя пальцами можно двигать и приближать.</item>
+        <item>Поставьте четыре этажа без соседей, и вырастет острая крыша.</item>
+        <item>Дома одного цвета рядом срастаются под общей крышей.</item>
+        <item>Выберите другой цвет слева и постройте рядом.</item>
+        <item>Коснитесь стены верхнего этажа. Новый блок повиснет над водой на сваях.</item>
+        <item>Соедините два высоких дома верхним этажом, и под ним откроется арка.</item>
+        <item>Постройте выше с двух сторон от низкого дома. Его крыша может стать террасой.</item>
+        <item>Замкните кольцо домов вокруг пустого места, и внутри вырастет сад.</item>
+    </string-array>
 </resources>

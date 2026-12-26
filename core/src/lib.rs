@@ -2,6 +2,7 @@
 //!
 //! * [`grid`]   irregular grid the town is built on
 //! * [`town`]   which blocks exist, undo history, save format
+//! * [`lessons`] tutorial, finds the next block to place
 //! * [`mesh`]   turns blocks into houses, roofs, arches, gardens
 //! * [`render`] OpenGL ES 2.0 renderer
 //! * [`fx`]     birds, particles
@@ -11,6 +12,7 @@
 pub mod fx;
 pub mod game;
 pub mod grid;
+pub mod lessons;
 pub mod mesh;
 pub mod render;
 pub mod sound;

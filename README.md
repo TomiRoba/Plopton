@@ -1,6 +1,6 @@
 # Plopton
 
-*Working title.* A calm town building toy for Android. Tap the sea to raise an
+A calm town building toy for Android. Tap the sea to raise an
 island, tap again to build a house, and watch blocks turn into towers, arches,
 terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
 
@@ -12,7 +12,10 @@ terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
 
 ## Features
 
-- Every house is generated from its surroundings: gables, spires, terraces with
+- No two houses are alike: brick, stone, siding, planks, plaster or timber frame,
+  with their own shades, windows, doors, chimneys, dormers and ivy
+- A tutorial shows with glowing blocks what can be built, a guide keeps it all
+- Shapes are generated from the surroundings of a block: gables, spires, terraces with
   railings, arches and stilts under floating blocks, gardens in closed courtyards
 - 15 colours, undo and redo, any number of saved towns, photo mode
 - Share a town as a short text code
@@ -71,7 +74,7 @@ Updates only install over an app signed with the same key.
 | `core` | Grid, town, mesh generation, renderer, input, sound synthesis |
 | `android` | Java shell, JNI bindings, resources |
 | `desktop` | Development window and headless screenshots |
-| `tools` | APK build and icon drawing |
+| `tools` | APK build, device tests, clay icons, tutorial pictures |
 
 ## License
 
