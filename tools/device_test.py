@@ -264,6 +264,11 @@ def towns(d, _):
     d.shot("7-town-list")
     d.press("Close")
     d.press("Photo")
+    time.sleep(3)
+    pictures = shell("ls -R /sdcard/Pictures /sdcard/DCIM 2>/dev/null", check=False)
+    if not re.search(r"\.(png|jpe?g)", pictures):
+        d.shot("failed")
+        sys.exit(f"The photo is not in the gallery: {pictures}")
     d.press("Remove blocks")
     d.tap(d.w * .5, d.h * .55)
     time.sleep(1)

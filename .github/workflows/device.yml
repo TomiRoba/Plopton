@@ -58,7 +58,7 @@ jobs:
         timeout-minutes: 1
         run: |
           mkdir -p $ANDROID_AVD_HOME
-          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d "Nexus 5"
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n test -k "$IMAGE" -d "Nexus 5" -c 256M
           echo "disk.dataPartition.size=2G" >> $ANDROID_AVD_HOME/test.avd/config.ini
           adb start-server < /dev/null > /dev/null 2>&1
       - name: Boot
