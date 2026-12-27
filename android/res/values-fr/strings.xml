@@ -65,6 +65,11 @@
         <item>Passage</item>
         <item>Terrasse</item>
         <item>Jardin secret</item>
+        <item>Phare</item>
+        <item>Moulin</item>
+        <item>Marché</item>
+        <item>Ponton</item>
+        <item>Passerelle</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Touchez l’endroit lumineux sur l’eau.</item>
@@ -78,6 +83,11 @@
         <item>Reliez deux hautes maisons par un étage et une arche s’ouvre dessous.</item>
         <item>Construisez plus haut sur deux côtés d’une maison basse. Son toit peut devenir une terrasse.</item>
         <item>Fermez un anneau de maisons autour d’un espace vide et un jardin y pousse.</item>
+        <item>Empilez cinq étages d’une seule couleur, isolés au bord de l’eau. La nuit, sa lampe brille.</item>
+        <item>Construisez trois étages au milieu d’un terrain vide de tous les côtés.</item>
+        <item>Laissez une place ouverte près d’une maison. Des étals apparaissent au milieu.</item>
+        <item>Posez un seul morceau de terre devant une maison au bord de l’eau. Il devient un ponton avec une barque.</item>
+        <item>Construisez deux hautes maisons séparées par une place libre. Une passerelle peut apparaître en hauteur.</item>
     </string-array>
     <string name="theme">Thème</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Prairie</item>
         <item>Crépuscule</item>
     </string-array>
+    <string name="season">Saison</string>
+    <string-array name="season_names">
+        <item>Selon le calendrier</item>
+        <item>Printemps</item>
+        <item>Été</item>
+        <item>Automne</item>
+        <item>Hiver</item>
+    </string-array>
+    <string name="weather">Météo</string>
+    <string-array name="weather_names">
+        <item>Changeante</item>
+        <item>Dégagée</item>
+        <item>Pluie ou neige</item>
+        <item>Brouillard</item>
+    </string-array>
+    <string name="festive">Décorations de fête</string>
+    <string name="music">Musique</string>
+    <string name="film">Film de la ville qui grandit</string>
+    <string name="film_making">Tournage… %1$d%%</string>
+    <string name="film_saved">Le film est dans votre galerie</string>
+    <string name="film_failed">Le film n’a pas pu être créé</string>
+    <string name="share">Partager</string>
+    <string name="discovered">Découverte : %1$s</string>
 </resources>

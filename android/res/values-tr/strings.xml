@@ -65,6 +65,11 @@
         <item>Geçit</item>
         <item>Teras</item>
         <item>Gizli bahçe</item>
+        <item>Deniz feneri</item>
+        <item>Yel değirmeni</item>
+        <item>Pazar</item>
+        <item>İskele</item>
+        <item>Köprü</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Suda parlayan yere dokun.</item>
@@ -78,6 +83,11 @@
         <item>İki yüksek evi üst katla birleştir, altında bir kemer açılır.</item>
         <item>Alçak bir evin iki yanını daha yüksek yap. Çatısı terasa dönüşebilir.</item>
         <item>Boş bir yerin çevresini evlerle kapat, içinde bir bahçe büyür.</item>
+        <item>Su kenarında tek başına, tek renkte beş kat yap. Işığı geceleri parlar.</item>
+        <item>Her yanı boş olan bir alanın ortasına üç kat yap.</item>
+        <item>Bir evin yanında açık bir meydan bırak. Ortasında tezgâhlar belirir.</item>
+        <item>Su kenarındaki bir evin önüne tek bir kara parçası koy. Tekneli bir iskeleye dönüşür.</item>
+        <item>Aralarında bir boş yer olan iki yüksek ev yap. Yukarıda bir köprü belirebilir.</item>
     </string-array>
     <string name="theme">Tema</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Çayır</item>
         <item>Alacakaranlık</item>
     </string-array>
+    <string name="season">Mevsim</string>
+    <string-array name="season_names">
+        <item>Takvime göre</item>
+        <item>İlkbahar</item>
+        <item>Yaz</item>
+        <item>Sonbahar</item>
+        <item>Kış</item>
+    </string-array>
+    <string name="weather">Hava</string>
+    <string-array name="weather_names">
+        <item>Değişken</item>
+        <item>Açık</item>
+        <item>Yağmur veya kar</item>
+        <item>Sis</item>
+    </string-array>
+    <string name="festive">Bayram süsleri</string>
+    <string name="music">Müzik</string>
+    <string name="film">Şehrin büyüme videosu</string>
+    <string name="film_making">Çekiliyor… %%%1$d</string>
+    <string name="film_saved">Video galeride</string>
+    <string name="film_failed">Video hazırlanamadı</string>
+    <string name="share">Paylaş</string>
+    <string name="discovered">Keşfedildi: %1$s</string>
 </resources>

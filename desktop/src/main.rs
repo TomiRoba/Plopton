@@ -5,7 +5,10 @@
 //! town-desktop --shot out.png ...  render one picture and quit
 //!   --seed 4  --day 0.42  --view yaw,pitch,dist  --size 1080x1920
 //!   --tap x,y --after 5  build a block and stop some frames later
-//!   --lesson 0..10   the result of one lesson of the tutorial, --ghost its next step
+//!   --lesson 0..15   the result of one lesson of the tutorial, --ghost its next step
+//!   --season 0..3  --weather 1..3  --festive
+//!   --clearing       the weather ends, a rainbow follows rain
+//!   --film out.yuv   writes the film of the town as raw I420 frames of 720x1280
 //!   --quality 0..3  --frames 90  --code <shared town>  --empty
 //! ```
 
@@ -16,6 +19,8 @@ use glutin::surface::{GlSurface, Surface, SwapInterval, WindowSurface};
 use glutin_winit::{DisplayBuilder, GlWindow};
 use std::num::NonZeroU32;
 use std::time::Instant;
+use town_core::mesh::Season;
+use town_core::weather::Forecast;
 use town_core::{lessons, Game};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -155,12 +160,30 @@ impl ApplicationHandler for App {
             self.game.surprise(self.num("--seed", 4));
         }
         self.day = self.num("--day", 0.42);
+        let season = [Season::Spring, Season::Summer, Season::Autumn, Season::Winter][self.num("--season", 1usize)];
+        let forecast = [Forecast::Changing, Forecast::Clear, Forecast::Wet, Forecast::Fog][self.num("--weather", 1usize)];
+        let festive = self.args.iter().any(|a| a == "--festive");
+        self.game.set_world(season, forecast, festive, shot.is_some());
+        if self.args.iter().any(|a| a == "--clearing") {
+            self.game.set_world(season, Forecast::Clear, festive, false);
+        }
         self.game.set_day(self.day, true);
         if let Some(v) = self.arg("--view") {
             let v: Vec<f32> = v.split(',').map(|x| x.parse().expect("number")).collect();
             self.game.set_view(v[0], v[1], v[2]);
         }
         self.gl = Some(Gl { window, surface, context });
+        if let Some(path) = self.arg("--film") {
+            use std::io::Write;
+            let mut out = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+            let start = Instant::now();
+            self.game.film_start(720, 1280).unwrap();
+            while let Some(frame) = self.game.film_frame() {
+                out.write_all(&frame).unwrap();
+            }
+            self.game.film_end();
+            println!("filmed in {:?}", start.elapsed());
+        }
         if let Some(path) = shot {
             self.shot(&path);
             el.exit();

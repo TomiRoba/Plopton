@@ -10,6 +10,10 @@ terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
 | --- | --- |
 | ![Dusk](design/screenshots/dusk.png) | ![Night](design/screenshots/night.png) |
 
+| Winter | Autumn rain |
+| --- | --- |
+| ![Winter](design/screenshots/winter.png) | ![Autumn rain](design/screenshots/rain.png) |
+
 ## Features
 
 - No two houses are alike: brick, stone, siding, planks, plaster or timber frame,
@@ -20,7 +24,14 @@ terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
 - 15 colours, undo and redo, any number of saved towns, photo mode
 - Share a town as a short text code
 - Time of day from dawn to a night with lit windows
-- Birds, chimney smoke, boats, waves
+- People walk along the quays, wave from windows and sit on terraces, cats sleep on
+  the roofs and run when their house is touched, gulls take off when you build nearby
+- Lighthouse, windmill, market, pier and footbridges appear from the right blocks
+- Four seasons that follow the calendar, rain, snow, fog and rainbows, garlands and
+  snowmen in winter, lanterns in summer
+- Calm music, one tune for the day and one for the night, composed by code
+- A ten second film of your town growing out of the sea, ready to share
+- Chimney smoke, boats, waves
 - 16 languages: English, Russian, Ukrainian, Japanese, Korean, Chinese
   (simplified and traditional), Spanish, Portuguese, French, German, Italian,
   Polish, Turkish, Indonesian, Hindi
@@ -71,7 +82,7 @@ Updates only install over an app signed with the same key.
 
 | Folder | Content |
 | --- | --- |
-| `core` | Grid, town, mesh generation, renderer, input, sound synthesis |
+| `core` | Grid, town, mesh generation, renderer, people and weather, input, sound and music synthesis |
 | `android` | Java shell, JNI bindings, resources |
 | `desktop` | Development window and headless screenshots |
 | `tools` | APK build, device tests, icon drawing, tutorial pictures |

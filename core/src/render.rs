@@ -7,7 +7,7 @@
 
 use crate::fx::FxMesh;
 use crate::mesh::{ChunkMesh, Layer, Vertex};
-use glam::{vec3, Mat4, Vec3, Vec4};
+use glam::{vec3, Mat4, Vec2, Vec3, Vec4};
 use glow::HasContext;
 use std::collections::HashMap;
 
@@ -48,6 +48,19 @@ pub struct View {
     /// xyz: pivot of the wobble, w: strength
     pub pops: Vec<Vec4>,
     pub sky: Sky,
+    pub climate: Climate,
+}
+
+/// What the season does to surfaces, without touching the meshes.
+#[derive(Clone, Copy, Debug)]
+pub struct Climate {
+    /// 0 to 1, whitens everything that faces up.
+    pub snow: f32,
+    /// Colour of leaves in autumn and how far it is applied.
+    pub leaf: Vec4,
+    pub blossom: f32,
+    /// Distances at which fog begins and hides everything.
+    pub fog: Vec2,
 }
 
 /// Light and colours for one time of day.
@@ -122,6 +135,14 @@ struct Shadow {
     size: i32,
 }
 
+/// Texture which can be drawn into.
+struct Canvas {
+    fbo: glow::Framebuffer,
+    tex: glow::Texture,
+    depth: Option<glow::Renderbuffer>,
+    size: (i32, i32),
+}
+
 pub struct Renderer {
     gl: glow::Context,
     town: Program,
@@ -132,6 +153,8 @@ pub struct Renderer {
     water: Program,
     foam: Program,
     fx: Program,
+    /// Film frames are drawn larger than needed, which smooths their edges.
+    film: Option<(Canvas, Canvas, Program)>,
     chunks: Vec<Gpu>,
     quad: glow::Buffer,
     fx_vbo: glow::Buffer,
@@ -170,6 +193,7 @@ impl Renderer {
             water: program(&gl, WATER_VS, WATER_FS)?,
             foam: program(&gl, FOAM_VS, FOAM_FS)?,
             fx: program(&gl, FX_VS, FX_FS)?,
+            film: None,
             chunks: (0..chunks).map(|_| Gpu::default()).collect(),
             quad,
             fx_vbo,
@@ -335,6 +359,7 @@ impl Renderer {
         set3(gl, p, "uSun", v.sky.sun);
         set3(gl, p, "uSunCol", v.sky.sun_col);
         gl.uniform_1_f32(p.at("uTime"), v.time);
+        gl.uniform_2_f32(p.at("uFog"), v.climate.fog.x, v.climate.fog.y);
         self.bind_quad();
         gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
         gl.disable(glow::BLEND);
@@ -353,6 +378,8 @@ impl Renderer {
         gl.uniform_matrix_4_f32_slice(p.at("uVP"), false, &v.vp.to_cols_array());
         gl.uniform_1_f32(p.at("uTime"), v.time);
         gl.uniform_1_f32(p.at("uLight"), 1.0 - v.sky.night * 0.6);
+        gl.uniform_2_f32(p.at("uFog"), v.climate.fog.x, v.climate.fog.y);
+        set3(gl, p, "uEye", v.eye);
         let mut stats = (0, 0);
         for c in self.chunks.iter().filter(|c| visible(&planes, c.center, c.radius)) {
             draw_parts(gl, &c.foam, &mut stats);
@@ -362,6 +389,9 @@ impl Renderer {
             gl.use_program(Some(p.id));
             gl.uniform_matrix_4_f32_slice(p.at("uVP"), false, &v.vp.to_cols_array());
             gl.uniform_1_f32(p.at("uLight"), 1.0 - v.sky.night * 0.45);
+            gl.uniform_2_f32(p.at("uFog"), v.climate.fog.x, v.climate.fog.y);
+            set3(gl, p, "uFogCol", v.sky.horizon);
+            set3(gl, p, "uEye", v.eye);
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.fx_vbo));
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, as_bytes(&fx.verts), glow::STREAM_DRAW);
             pointers(gl);
@@ -431,6 +461,11 @@ impl Renderer {
         set3(gl, p, "uFogCol", v.sky.horizon);
         set3(gl, p, "uEye", v.eye);
         gl.uniform_1_f32(p.at("uNight"), v.sky.night);
+        let w = &v.climate;
+        gl.uniform_1_f32(p.at("uSnow"), w.snow);
+        gl.uniform_1_f32(p.at("uBlossom"), w.blossom);
+        gl.uniform_4_f32(p.at("uLeaf"), w.leaf.x, w.leaf.y, w.leaf.z, w.leaf.w);
+        gl.uniform_2_f32(p.at("uFog"), w.fog.x, w.fog.y);
         gl.uniform_1_f32(p.at("uTime"), v.time);
         gl.uniform_1_f32(p.at("uMirror"), if mirror { -1.0 } else { 1.0 });
         pops(gl, p, &v.pops);
@@ -499,6 +534,72 @@ impl Renderer {
         self.triangles += stats.1;
     }
 
+    // ---- film -----------------------------------------------------------
+
+    pub fn film_target(&mut self, w: i32, h: i32) -> Result<(), String> {
+        self.film_drop();
+        let gl = &self.gl;
+        unsafe {
+            let most = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE).min(gl.get_parameter_i32(glow::MAX_RENDERBUFFER_SIZE));
+            let k = if self.quality.patterns && w.max(h) * 2 <= most { 2 } else { 1 };
+            let big = canvas(gl, (w * k, h * k), true)?;
+            let small = canvas(gl, (w, h), false)?;
+            self.film = Some((big, small, program(gl, COPY_VS, COPY_FS)?));
+        }
+        Ok(())
+    }
+
+    pub fn film_drop(&mut self) {
+        let Some((a, b, p)) = self.film.take() else { return };
+        let gl = &self.gl;
+        unsafe {
+            for c in [a, b] {
+                gl.delete_framebuffer(c.fbo);
+                gl.delete_texture(c.tex);
+                if let Some(d) = c.depth {
+                    gl.delete_renderbuffer(d);
+                }
+            }
+            gl.delete_program(p.id);
+        }
+    }
+
+    /// The next [`Renderer::draw`] goes into the film, returns the size to draw.
+    pub fn film_begin(&mut self) -> Option<(i32, i32)> {
+        let (big, ..) = self.film.as_ref()?;
+        unsafe { self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(big.fbo)) };
+        Some(big.size)
+    }
+
+    /// Pixels of the frame, bottom row first. The screen shows the middle of it.
+    pub fn film_finish(&mut self, screen: (i32, i32)) -> Vec<u8> {
+        let Some((big, small, p)) = &self.film else { return Vec::new() };
+        let gl = &self.gl;
+        let (w, h) = small.size;
+        unsafe {
+            gl.disable(glow::DEPTH_TEST);
+            gl.disable(glow::CULL_FACE);
+            gl.disable(glow::BLEND);
+            gl.use_program(Some(p.id));
+            gl.active_texture(glow::TEXTURE0);
+            gl.uniform_1_i32(p.at("uShadow"), 0);
+            self.bind_quad();
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(small.fbo));
+            gl.viewport(0, 0, w, h);
+            gl.bind_texture(glow::TEXTURE_2D, Some(big.tex));
+            gl.uniform_2_f32(p.at("uFog"), 1.0, 1.0);
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+            let px = self.read_pixels(w, h);
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.viewport(0, 0, screen.0, screen.1);
+            gl.bind_texture(glow::TEXTURE_2D, Some(small.tex));
+            let wide = (screen.0 * h) as f32 / (screen.1 * w) as f32;
+            gl.uniform_2_f32(p.at("uFog"), wide.min(1.0), (1.0 / wide).min(1.0));
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+            px
+        }
+    }
+
     /// RGBA pixels of the last frame, bottom row first.
     pub fn read_pixels(&self, w: i32, h: i32) -> Vec<u8> {
         let mut out = vec![0; (w * h * 4) as usize];
@@ -526,6 +627,45 @@ unsafe fn pops(gl: &glow::Context, p: &Program, pops: &[Vec4]) {
         a[i * 4..i * 4 + 4].copy_from_slice(&v.to_array());
     }
     gl.uniform_4_f32_slice(p.at("uPop"), &a);
+}
+
+unsafe fn canvas(gl: &glow::Context, size: (i32, i32), depth: bool) -> Result<Canvas, String> {
+    let tex = gl.create_texture()?;
+    gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+    gl.tex_image_2d(
+        glow::TEXTURE_2D, 0, glow::RGBA as i32, size.0, size.1, 0,
+        glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(None),
+    );
+    for (k, v) in [
+        (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
+        (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+        (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+        (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+    ] {
+        gl.tex_parameter_i32(glow::TEXTURE_2D, k, v as i32);
+    }
+    let old = framebuffer(gl);
+    let fbo = gl.create_framebuffer()?;
+    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+    gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(tex), 0);
+    let mut c = Canvas { fbo, tex, depth: None, size };
+    if depth {
+        let d = gl.create_renderbuffer()?;
+        c.depth = Some(d);
+        gl.bind_renderbuffer(glow::RENDERBUFFER, Some(d));
+        gl.framebuffer_renderbuffer(glow::FRAMEBUFFER, glow::DEPTH_ATTACHMENT, glow::RENDERBUFFER, Some(d));
+        // 16 bits let far walls flicker, but not every device has more.
+        for format in [glow::DEPTH_COMPONENT24, glow::DEPTH_COMPONENT16] {
+            gl.renderbuffer_storage(glow::RENDERBUFFER, format, size.0, size.1);
+            let failed = gl.get_error() != glow::NO_ERROR;
+            if !failed && gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE {
+                break;
+            }
+        }
+    }
+    let ok = gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+    gl.bind_framebuffer(glow::FRAMEBUFFER, old);
+    if ok { Ok(c) } else { Err("incomplete film framebuffer".into()) }
 }
 
 unsafe fn set3(gl: &glow::Context, p: &Program, name: &str, v: Vec3) {
@@ -631,7 +771,7 @@ unsafe fn program(gl: &glow::Context, vs: &str, fs: &str) -> Result<Program, Str
     let mut uniforms = HashMap::new();
     for n in [
         "uVP", "uInv", "uLight", "uSun", "uSunCol", "uAmbUp", "uAmbDown", "uFogCol", "uEye", "uNight", "uTime",
-        "uMirror", "uPop", "uShadow", "uSize", "uZenith", "uHorizon", "uWater",
+        "uMirror", "uPop", "uShadow", "uSize", "uZenith", "uHorizon", "uWater", "uSnow", "uBlossom", "uLeaf", "uFog",
     ] {
         if let Some(l) = gl.get_uniform_location(id, n) {
             uniforms.insert(n, l);
@@ -663,7 +803,9 @@ attribute vec4 aNrm;
 attribute vec4 aCol;
 uniform mat4 uVP, uLight;
 uniform vec3 uSun, uSunCol, uAmbUp, uAmbDown, uEye;
-uniform float uNight, uTime, uMirror;
+uniform float uNight, uTime, uMirror, uSnow, uBlossom;
+uniform vec4 uLeaf;
+uniform vec2 uFog;
 varying vec3 vAmb, vSun, vShadow;
 varying float vFog;
 #ifdef PATTERNS
@@ -673,11 +815,21 @@ void main() {
     vec3 p = wobble(aPos);
     vec3 n = aNrm.xyz * (1.0 / 127.0);
     float m = aNrm.w;
-    float leaf = step(2.5, m) * step(m, 3.5);
+    float tree = step(13.5, m) * step(m, 14.5);
+    float leaf = step(2.5, m) * step(m, 3.5) + tree;
+    float lawn = step(12.5, m) * step(m, 13.5);
+    float bulb = step(14.5, m);
     float boat = step(4.5, m) * step(m, 5.5);
     p.x += leaf * sin(uTime * 1.7 + p.x * 2.3 + p.z * 1.7) * 0.014;
     p.y += boat * sin(uTime * 1.3 + p.x * 0.7 + p.z) * 0.018;
     vec3 col = aCol.rgb;
+    float spot = 0.5 + 0.5 * sin(aPos.x * 1.9 + aPos.z * 2.7);
+    float green = smoothstep(0.02, 0.10, col.g - max(col.r, col.b)) * (leaf + lawn * 0.45);
+    col = mix(col, uLeaf.rgb * col.g * vec3(1.55, 1.0 + 0.8 * spot, 1.3), green * uLeaf.a);
+    col = mix(col, vec3(1.62, 1.02 + 0.24 * spot, 1.26) * col.g, tree * green * uBlossom * (0.82 + 0.18 * spot));
+    float shine = step(1.5, m) * step(m, 2.5) + step(3.5, m) * step(m, 4.5) + bulb;
+    float snow = uSnow * smoothstep(0.12, 0.50, n.y) * (1.0 - shine) * (1.0 - 0.6 * tree) * (0.84 + 0.14 * sin(aPos.x * 5.1 + aPos.z * 3.7));
+    col = mix(col, vec3(0.86, 0.90, 0.97), snow);
     float ndl = max(dot(n, uSun), 0.0);
     vAmb = col * mix(uAmbDown, uAmbUp, n.y * 0.5 + 0.5);
     vSun = col * uSunCol * ndl;
@@ -689,16 +841,18 @@ void main() {
     float lit = glass * smoothstep(0.17, 0.2, col.r) * smoothstep(0.3, 0.7, uNight);
     vAmb = mix(vAmb, vec3(1.0, 0.78, 0.42), lit);
     vAmb = mix(vAmb, vec3(1.0, 0.90, 0.66), lamp * (0.35 + 0.65 * uNight));
-    vSun *= 1.0 - max(lit, lamp);
+    vAmb = mix(vAmb, col * 1.12, bulb * (0.5 + 0.5 * uNight) * (0.86 + 0.14 * sin(uTime * 2.6 + aPos.x * 23.0)));
+    vSun *= 1.0 - max(max(lit, lamp), bulb);
     vShadow = (uLight * vec4(p + n * 0.045, 1.0)).xyz * 0.5 + 0.5;
     float dist = distance(p, uEye);
-    vFog = smoothstep(45.0, 130.0, dist);
+    vFog = smoothstep(uFog.x, uFog.y, dist);
 #ifdef PATTERNS
     // Walls and roofs are flat, so the direction along them is the same for all their corners.
     float u = dot(aPos.xz, normalize(vec2(-n.z, n.x) + vec2(0.0001, 0.0)));
     float v = aPos.y;
     vTex = vec4(0.25, 0.25, 0.0, 0.0);
     if (m > 0.5 && m < 1.5) vTex = vec4(u * 7.0, v * 11.0, 0.17, 0.17);
+    else if (m > 12.5) vTex = vec4(0.25, 0.25, 0.0, 0.0);
     else if (m > 11.5) vTex = vec4(u * 7.0, 0.25, 0.20, 0.05);
     else if (m > 10.5) vTex = vec4(u * 11.0, v * 17.0, 0.13, 0.20);
     else if (m > 9.5) vTex = vec4(aPos.x * 4.3, aPos.z * 5.5, 0.09, 0.12);
@@ -706,7 +860,7 @@ void main() {
     else if (m > 7.5) vTex = vec4(u * 10.0, 0.25, 0.16, 0.09);
     else if (m > 6.5) vTex = vec4(0.25, v * 13.0, 0.17, 0.05);
     else if (m > 5.5) vTex = vec4(u * 7.5, v * 17.0, 0.13, 0.17);
-    vTex.zw *= clamp(vec2(1.6, 1.9) - dist * vec2(0.05, 0.04), 0.0, 1.0);
+    vTex.zw *= clamp(vec2(1.6, 1.9) - dist * vec2(0.05, 0.04), 0.0, 1.0) * (1.0 - 0.75 * snow);
 #endif
     if (uMirror < 0.0) {
         p.x += sin(p.y * 7.0 + uTime * 1.8) * 0.035 * min(p.y, 1.0);
@@ -825,6 +979,7 @@ const WATER_FS: &str = "
 varying vec2 vP;
 varying vec3 vEye;
 uniform vec3 uWater, uZenith, uHorizon, uSun, uSunCol;
+uniform vec2 uFog;
 uniform float uTime;
 void main() {
     float dist = length(vEye);
@@ -846,7 +1001,7 @@ void main() {
     float g = max(dot(r, uSun), 0.0);
     g *= g; g *= g; g *= g; g *= g; g *= g; g *= g;
     c += uSunCol * g * 0.7;
-    float far = smoothstep(45.0, 210.0, dist);
+    float far = smoothstep(uFog.x, uFog.y * 1.6, dist);
     c = mix(c, uHorizon, far);
     gl_FragColor = vec4(c, max(0.80 - f * 0.35, far));
 }";
@@ -856,14 +1011,19 @@ attribute vec3 aPos;
 attribute vec4 aNrm;
 attribute vec4 aCol;
 uniform mat4 uVP;
+uniform vec3 uEye;
+uniform vec2 uFog;
 varying vec3 vP;
+varying float vFog;
 void main() {
     vP = vec3(aNrm.x / 127.0, aPos.x, aPos.z);
+    vFog = smoothstep(uFog.x, uFog.y, distance(aPos, uEye));
     gl_Position = uVP * vec4(aPos, 1.0) + aCol * 0.0;
 }";
 
 const FOAM_FS: &str = "
 varying vec3 vP;
+varying float vFog;
 uniform float uTime, uLight;
 void main() {
     float d = vP.x + 0.05 * sin(vP.y * 7.0 + uTime) + 0.05 * sin(vP.z * 6.0 - uTime * 0.8);
@@ -871,21 +1031,37 @@ void main() {
     float t = fract(uTime * 0.16 + 0.1 * sin(vP.y * 0.9 + vP.z * 0.7));
     float ring = 1.0 - smoothstep(0.0, 0.05, abs(d - 0.15 - t * 0.75));
     float a = max(shore * 0.75, ring * 0.6 * (1.0 - t));
-    gl_FragColor = vec4(vec3(uLight), a);
+    gl_FragColor = vec4(vec3(uLight), a * (1.0 - vFog));
 }";
+
+const COPY_VS: &str = "
+attribute vec2 aPos;
+uniform vec2 uFog; // visible part of the picture
+varying vec2 vP;
+void main() {
+    vP = aPos * uFog * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+}";
+
+const COPY_FS: &str = "
+varying vec2 vP;
+uniform sampler2D uShadow;
+void main() { gl_FragColor = vec4(texture2D(uShadow, vP).rgb, 1.0); }";
 
 const FX_VS: &str = "
 attribute vec3 aPos;
 attribute vec4 aNrm;
 attribute vec4 aCol;
 uniform mat4 uVP;
+uniform vec3 uEye, uFogCol;
+uniform vec2 uFog;
+uniform float uLight;
 varying vec4 vCol;
 void main() {
-    vCol = aCol;
+    vCol = vec4(mix(aCol.rgb * uLight, uFogCol, smoothstep(uFog.x, uFog.y, distance(aPos, uEye))), aCol.a);
     gl_Position = uVP * vec4(aPos, 1.0) + aNrm * 0.0;
 }";
 
 const FX_FS: &str = "
 varying vec4 vCol;
-uniform float uLight;
-void main() { gl_FragColor = vec4(vCol.rgb * uLight, vCol.a); }";
+void main() { gl_FragColor = vCol; }";

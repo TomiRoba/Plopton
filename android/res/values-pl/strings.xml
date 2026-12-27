@@ -65,6 +65,11 @@
         <item>Przejście</item>
         <item>Taras</item>
         <item>Tajemny ogród</item>
+        <item>Latarnia morska</item>
+        <item>Wiatrak</item>
+        <item>Targ</item>
+        <item>Pomost</item>
+        <item>Kładka</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Dotknij świecącego miejsca na wodzie.</item>
@@ -78,6 +83,11 @@
         <item>Połącz dwa wysokie domy górnym piętrem, a pod nim otworzy się łuk.</item>
         <item>Zbuduj wyżej z dwóch stron niskiego domu. Jego dach może stać się tarasem.</item>
         <item>Zamknij pierścień domów wokół pustego miejsca, a w środku wyrośnie ogród.</item>
+        <item>Ułóż pięć pięter jednego koloru samotnie nad wodą. Nocą latarnia świeci.</item>
+        <item>Zbuduj trzy piętra pośrodku pustego terenu z każdej strony.</item>
+        <item>Zostaw otwarty plac obok domu. Na środku pojawią się stragany.</item>
+        <item>Postaw jeden kawałek lądu przed domem nad wodą. Zmieni się w pomost z łódką.</item>
+        <item>Zbuduj dwa wysokie domy z jednym wolnym miejscem między nimi. Wysoko może pojawić się kładka.</item>
     </string-array>
     <string name="theme">Motyw</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Łąka</item>
         <item>Zmierzch</item>
     </string-array>
+    <string name="season">Pora roku</string>
+    <string-array name="season_names">
+        <item>Według kalendarza</item>
+        <item>Wiosna</item>
+        <item>Lato</item>
+        <item>Jesień</item>
+        <item>Zima</item>
+    </string-array>
+    <string name="weather">Pogoda</string>
+    <string-array name="weather_names">
+        <item>Zmienna</item>
+        <item>Bezchmurnie</item>
+        <item>Deszcz lub śnieg</item>
+        <item>Mgła</item>
+    </string-array>
+    <string name="festive">Świąteczne ozdoby</string>
+    <string name="music">Muzyka</string>
+    <string name="film">Film: jak rośnie miasto</string>
+    <string name="film_making">Nagrywanie… %1$d%%</string>
+    <string name="film_saved">Film jest w galerii</string>
+    <string name="film_failed">Nie udało się nagrać filmu</string>
+    <string name="share">Udostępnij</string>
+    <string name="discovered">Odkrycie: %1$s</string>
 </resources>

@@ -3,7 +3,7 @@
 use crate::Rng;
 use std::f32::consts::TAU;
 
-const RATE: usize = 22_050;
+pub const RATE: usize = 22_050;
 
 /// Names and WAV data of every sound.
 pub fn all() -> Vec<(&'static str, Vec<u8>)> {
@@ -89,7 +89,7 @@ fn sea() -> Vec<f32> {
         .collect()
 }
 
-fn wav(s: &[f32]) -> Vec<u8> {
+pub(crate) fn wav(s: &[f32]) -> Vec<u8> {
     let bytes = (s.len() * 2) as u32;
     let mut o = Vec::with_capacity(44 + bytes as usize);
     o.extend(b"RIFF");

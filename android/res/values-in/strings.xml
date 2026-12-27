@@ -65,6 +65,11 @@
         <item>Lorong</item>
         <item>Teras</item>
         <item>Taman rahasia</item>
+        <item>Mercusuar</item>
+        <item>Kincir angin</item>
+        <item>Pasar</item>
+        <item>Dermaga</item>
+        <item>Jembatan</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Ketuk tempat yang bersinar di air.</item>
@@ -78,6 +83,11 @@
         <item>Hubungkan dua rumah tinggi dengan lantai atas dan lengkungan terbuka di bawahnya.</item>
         <item>Bangun lebih tinggi di dua sisi rumah rendah. Atapnya bisa menjadi teras.</item>
         <item>Tutup lingkaran rumah di sekitar tempat kosong dan taman tumbuh di dalamnya.</item>
+        <item>Susun lima lantai satu warna sendirian di tepi air. Lampunya bersinar di malam hari.</item>
+        <item>Bangun tiga lantai di tengah tanah yang kosong di semua sisi.</item>
+        <item>Sisakan alun-alun terbuka di dekat rumah. Kios muncul di tengahnya.</item>
+        <item>Letakkan sepotong tanah di depan rumah di tepi air. Jadilah dermaga dengan perahu.</item>
+        <item>Bangun dua rumah tinggi dengan satu tempat kosong di antaranya. Jembatan bisa muncul di atas.</item>
     </string-array>
     <string name="theme">Tema</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Padang rumput</item>
         <item>Senja</item>
     </string-array>
+    <string name="season">Musim</string>
+    <string-array name="season_names">
+        <item>Menurut kalender</item>
+        <item>Semi</item>
+        <item>Panas</item>
+        <item>Gugur</item>
+        <item>Dingin</item>
+    </string-array>
+    <string name="weather">Cuaca</string>
+    <string-array name="weather_names">
+        <item>Berubah-ubah</item>
+        <item>Cerah</item>
+        <item>Hujan atau salju</item>
+        <item>Kabut</item>
+    </string-array>
+    <string name="festive">Hiasan perayaan</string>
+    <string name="music">Musik</string>
+    <string name="film">Video kota bertumbuh</string>
+    <string name="film_making">Merekam… %1$d%%</string>
+    <string name="film_saved">Video ada di galeri</string>
+    <string name="film_failed">Video gagal dibuat</string>
+    <string name="share">Bagikan</string>
+    <string name="discovered">Ditemukan: %1$s</string>
 </resources>

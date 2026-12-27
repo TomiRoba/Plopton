@@ -65,6 +65,11 @@
         <item>通道</item>
         <item>露台</item>
         <item>秘密花园</item>
+        <item>灯塔</item>
+        <item>风车</item>
+        <item>集市</item>
+        <item>码头</item>
+        <item>小桥</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>点按水面上发光的位置。</item>
@@ -78,6 +83,11 @@
         <item>用上层把两座高房子连起来，下面就会出现拱门。</item>
         <item>在矮房子的两侧建得更高，它的屋顶可能会变成露台。</item>
         <item>用房子把一块空地围起来，里面就会长出花园。</item>
+        <item>在水边单独叠起五层同色的方块，夜里灯光会照亮海面。</item>
+        <item>在四周都是空地的地方盖三层。</item>
+        <item>在房子旁边留出一片开阔的广场，中间会出现摊位。</item>
+        <item>在水边的房子前放一块地，它会变成停着小船的码头。</item>
+        <item>隔一个空位盖两栋高楼，高处可能会出现一座小桥。</item>
     </string-array>
     <string name="theme">主题</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>草地</item>
         <item>黄昏</item>
     </string-array>
+    <string name="season">季节</string>
+    <string-array name="season_names">
+        <item>跟随日历</item>
+        <item>春</item>
+        <item>夏</item>
+        <item>秋</item>
+        <item>冬</item>
+    </string-array>
+    <string name="weather">天气</string>
+    <string-array name="weather_names">
+        <item>自动变化</item>
+        <item>晴</item>
+        <item>雨或雪</item>
+        <item>雾</item>
+    </string-array>
+    <string name="festive">节日装饰</string>
+    <string name="music">音乐</string>
+    <string name="film">小镇成长视频</string>
+    <string name="film_making">正在拍摄… %1$d%%</string>
+    <string name="film_saved">视频已保存到相册</string>
+    <string name="film_failed">无法制作视频</string>
+    <string name="share">分享</string>
+    <string name="discovered">发现：%1$s</string>
 </resources>

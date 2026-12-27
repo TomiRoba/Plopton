@@ -65,6 +65,11 @@
         <item>Durchgang</item>
         <item>Terrasse</item>
         <item>Geheimer Garten</item>
+        <item>Leuchtturm</item>
+        <item>Windmühle</item>
+        <item>Markt</item>
+        <item>Steg</item>
+        <item>Brücke</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Tippe auf die leuchtende Stelle im Wasser.</item>
@@ -78,6 +83,11 @@
         <item>Verbinde zwei hohe Häuser mit einem oberen Stockwerk, darunter öffnet sich ein Bogen.</item>
         <item>Baue an zwei Seiten eines niedrigen Hauses höher. Sein Dach kann zur Terrasse werden.</item>
         <item>Schließe einen Ring aus Häusern um eine freie Stelle, dann wächst innen ein Garten.</item>
+        <item>Staple fünf Stockwerke einer Farbe allein am Wasser. Nachts leuchtet die Lampe.</item>
+        <item>Baue drei Stockwerke mitten auf freiem Boden, der rundherum leer ist.</item>
+        <item>Lass neben einem Haus einen offenen Platz frei. In der Mitte erscheinen Marktstände.</item>
+        <item>Setze ein einzelnes Stück Land vor ein Haus am Wasser. Es wird ein Steg mit Boot.</item>
+        <item>Baue zwei hohe Häuser mit einer freien Stelle dazwischen. Hoch oben kann eine Brücke erscheinen.</item>
     </string-array>
     <string name="theme">Design</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Wiese</item>
         <item>Dämmerung</item>
     </string-array>
+    <string name="season">Jahreszeit</string>
+    <string-array name="season_names">
+        <item>Nach Kalender</item>
+        <item>Frühling</item>
+        <item>Sommer</item>
+        <item>Herbst</item>
+        <item>Winter</item>
+    </string-array>
+    <string name="weather">Wetter</string>
+    <string-array name="weather_names">
+        <item>Wechselhaft</item>
+        <item>Klar</item>
+        <item>Regen oder Schnee</item>
+        <item>Nebel</item>
+    </string-array>
+    <string name="festive">Festliche Dekoration</string>
+    <string name="music">Musik</string>
+    <string name="film">Film: die Stadt wächst</string>
+    <string name="film_making">Film wird gedreht… %1$d%%</string>
+    <string name="film_saved">Der Film ist in der Galerie</string>
+    <string name="film_failed">Der Film hat nicht geklappt</string>
+    <string name="share">Teilen</string>
+    <string name="discovered">Entdeckt: %1$s</string>
 </resources>

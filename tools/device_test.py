@@ -5,6 +5,7 @@
     python tools/build_apk.py --version 0.1.1 --update-url http://10.0.2.2:8123/latest.json --out build/new.apk
     python tools/device_test.py play build/old.apk build/new.apk shots
     python tools/device_test.py update build/old.apk build/new.apk shots
+    python tools/device_test.py film build/old.apk build/new.apk shots
 
 "update" offers the new package on a local server and lets the app update
 itself. 10.0.2.2 is how an emulator sees its host.
@@ -165,7 +166,7 @@ def main():
     # Android explains full screen apps once, on top of the game.
     shell("settings put secure immersive_mode_confirmations confirmed", check=False)
     adb("logcat", "-c")
-    {"play": play, "update": update}[part](d, new)
+    {"play": play, "update": update, "film": film}[part](d, new)
     d.check()
     print("Everything works, version", d.version())
 
@@ -225,6 +226,12 @@ def play(d, _):
             d.shot("failed")
             sys.exit("A swipe did not close the settings")
         d.open("Settings", "Time of day")
+    d.press("Weather")
+    d.press("Rain or snow")
+    d.expect("Time of day")
+    d.press("Season")
+    d.press("Winter")
+    d.expect("Time of day")
     shell("input keyevent 4")
     time.sleep(1)
     d.shot("3-night")
@@ -264,6 +271,36 @@ def play(d, _):
     d.tap(d.w - 36 * d.density, 36 * d.density)
     time.sleep(4)
     d.shot("9-russian")
+
+
+def film(d, _):
+    """Makes the video of the growing town and checks what came out."""
+    d.start()
+    time.sleep(6)
+    d.press("Close", tries=8)
+    d.open("Towns", "New town")
+    d.press("Surprise me")
+    time.sleep(6)
+    d.shot("5-town")
+    d.open("Towns", "New town")
+    d.press("Film of the town growing")
+    time.sleep(3)
+    d.shot("5-film")
+    # A few minutes without a GPU.
+    start = time.time()
+    while not any(n[0] == "The film is in your gallery" for n in d.nodes()):
+        if time.time() - start > 200 or any(n[0] == "Undo" for n in d.nodes()):
+            d.shot("failed")
+            d.check()
+            sys.exit("The film was not finished")
+        time.sleep(2)
+    print(f"Film took {time.time() - start:.0f} s")
+    d.shot("5-film-done")
+    path = shell("ls /sdcard/Movies/Plopton/*.mp4 /sdcard/Movies/*.mp4 2>/dev/null", check=False).splitlines()[0]
+    adb("pull", path, d.out / "film.mp4")
+    d.press("Close")
+    time.sleep(1)
+    d.shot("5-film-after")
 
 
 def update(d, new):

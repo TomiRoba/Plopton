@@ -1,11 +1,14 @@
 //! Input, camera and animation. Platform shells only talk to [`Game`].
 
+use crate::film::Film;
 use crate::fx::Fx;
 use crate::grid::{Grid, NONE};
 use crate::lessons;
-use crate::mesh::{self, build_chunk, GROUND, PALETTE, REACH, STOREY};
+use crate::life::{Life, Mood};
+use crate::mesh::{self, build_chunk, Season, Spots, Style, GROUND, PALETTE, REACH, STOREY};
 use crate::render::{Quality, Renderer, Sky, View, POPS};
 use crate::town::{from_code, to_code, Edit, Town, COLORS, LEVELS};
+use crate::weather::{Eye, Forecast, Weather};
 use crate::{hash, Rng};
 use glam::{vec2, vec3, Mat4, Vec2, Vec3};
 use std::collections::VecDeque;
@@ -57,11 +60,11 @@ enum Gesture {
 }
 
 #[derive(Clone, Copy)]
-struct Camera {
-    target: Vec3,
-    yaw: f32,
-    pitch: f32,
-    dist: f32,
+pub(crate) struct Camera {
+    pub target: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub dist: f32,
 }
 
 impl Camera {
@@ -116,17 +119,19 @@ pub struct Hit {
 }
 
 pub struct Game {
-    grid: Grid,
-    town: Town,
-    renderer: Option<Renderer>,
+    pub(crate) grid: Grid,
+    pub(crate) town: Town,
+    pub(crate) renderer: Option<Renderer>,
     queue: VecDeque<u32>,
     queued: Vec<bool>,
-    perches: Vec<Vec<Vec3>>,
-    chimneys: Vec<Vec<Vec3>>,
+    style: Style,
+    weather: Weather,
+    pub(crate) life: Life,
+    spots: Vec<Spots>,
     all_perches: Vec<Vec3>,
     all_chimneys: Vec<Vec3>,
-    cam: Camera,
-    goal: Camera,
+    pub(crate) cam: Camera,
+    pub(crate) goal: Camera,
     spin: Vec2,
     /// Angle between two fingers since they touched.
     twist: f32,
@@ -134,9 +139,9 @@ pub struct Game {
     gesture: Gesture,
     cursor: Option<(Target, f32)>,
     pops: Vec<Pop>,
-    fx: Fx,
+    pub(crate) fx: Fx,
     events: VecDeque<Event>,
-    size: (i32, i32),
+    pub(crate) size: (i32, i32),
     density: f32,
     time: f32,
     idle: f32,
@@ -150,12 +155,13 @@ pub struct Game {
     frames: u32,
     /// Bit mask of finished lessons, the one being taught, its next block.
     known: u32,
-    lesson: Option<u8>,
+    pub(crate) lesson: Option<u8>,
     ghost: Option<Target>,
     focus: Option<u32>,
     looked: f32,
     /// Set on every change, cleared by [`Game::take_unsaved`].
     unsaved: bool,
+    pub(crate) film: Option<Film>,
 }
 
 impl Default for Game {
@@ -176,8 +182,10 @@ impl Game {
             renderer: None,
             queue: VecDeque::new(),
             queued: vec![false; chunks],
-            perches: vec![Vec::new(); chunks],
-            chimneys: vec![Vec::new(); chunks],
+            style: Style::default(),
+            weather: Weather::default(),
+            life: Life::default(),
+            spots: (0..chunks).map(|_| Spots::default()).collect(),
             all_perches: Vec::new(),
             all_chimneys: Vec::new(),
             cam: Camera { dist: 26.0, pitch: 0.35, yaw: 0.2, ..cam },
@@ -208,6 +216,7 @@ impl Game {
             focus: None,
             looked: 0.0,
             unsaved: false,
+            film: None,
         }
     }
 
@@ -220,6 +229,8 @@ impl Game {
     pub unsafe fn attach(&mut self, gl: glow::Context) -> Result<(), String> {
         self.renderer = Some(Renderer::new(gl, self.grid.chunk_cells.len(), Quality::tier(STEPS[self.step].0))?);
         self.rebuild_all();
+        // Its textures are gone.
+        self.film_end();
         Ok(())
     }
 
@@ -262,8 +273,13 @@ impl Game {
 
     // ---- town -----------------------------------------------------------
 
+    /// The town of the player, also while a film shows it growing.
+    fn real(&self) -> &Town {
+        self.film.as_ref().map_or(&self.town, |f| &f.town)
+    }
+
     pub fn save(&self) -> Vec<u8> {
-        self.town.save()
+        self.real().save()
     }
 
     pub fn load(&mut self, data: &[u8]) -> bool {
@@ -277,7 +293,7 @@ impl Game {
     }
 
     pub fn code(&self) -> String {
-        to_code(&self.town.save())
+        to_code(&self.real().save())
     }
 
     pub fn load_code(&mut self, s: &str) -> bool {
@@ -291,19 +307,32 @@ impl Game {
     }
 
     fn replace(&mut self, t: Town) {
+        self.film_end();
         self.town = t;
         self.town.update_gardens(&self.grid);
-        self.pops.clear();
-        self.fx.clear();
-        self.cursor = None;
         self.focus = None;
+        self.new_scene();
         self.suggest();
         self.frame_town();
+    }
+
+    /// Forgets everything that moved in the old town.
+    pub(crate) fn new_scene(&mut self) {
+        self.pops.clear();
+        self.fx.clear();
+        self.life.clear();
+        self.life.town_changed(&self.grid, &self.town);
+        self.cursor = None;
+        self.ghost = None;
+        self.pointers.clear();
+        self.gesture = Gesture::None;
+        self.spin = Vec2::ZERO;
+        self.idle = 0.0;
         self.rebuild_all();
     }
 
     /// Moves the camera so that the town is in the middle.
-    fn frame_town(&mut self) {
+    pub(crate) fn frame_town(&mut self) {
         let (mut lo, mut hi, mut top) = (Vec2::MAX, Vec2::MIN, 0);
         for (i, c) in self.grid.cells.iter().enumerate() {
             let t = self.town.top(i as u32);
@@ -328,7 +357,7 @@ impl Game {
     }
 
     pub fn blocks(&self) -> usize {
-        self.town.count
+        self.real().count
     }
 
     pub fn take_unsaved(&mut self) -> bool {
@@ -344,11 +373,13 @@ impl Game {
     }
 
     pub fn undo(&mut self) {
+        self.film_end();
         let e = self.town.undo();
         self.changed(e);
     }
 
     pub fn redo(&mut self) {
+        self.film_end();
         let e = self.town.redo();
         self.changed(e);
     }
@@ -375,15 +406,9 @@ impl Game {
         let Some(e) = e else { return };
         self.unsaved = true;
         self.idle = 0.0;
-        let c = self.grid.cells[e.cell as usize].center;
         let l = i32::from(e.level);
-        let base = if l == 0 { 0.0 } else { mesh::floor(l) };
-        let at = vec3(c.x, base, c.y);
         let added = e.new != 0;
-        if self.pops.len() == POPS {
-            self.pops.remove(0);
-        }
-        self.pops.push(Pop { at, age: 0.0, added });
+        let at = self.pop(e.cell, l, added);
         if added {
             self.events.push_back(Event::Place { level: e.level, color: e.new - 1 });
         } else {
@@ -397,18 +422,39 @@ impl Game {
         if !self.all_perches.is_empty() {
             self.fx.startle(at + Vec3::Y * 0.5, &self.all_perches, self.time);
         }
+        self.life.town_changed(&self.grid, &self.town);
+        self.life.react(at + Vec3::Y * 0.4, &self.spots);
         // Rebuild the edited chunk first, its surroundings may follow a frame later.
         let mut near = self.grid.around(e.cell, REACH);
         near.extend(self.town.update_gardens(&self.grid));
         for c in near.into_iter().rev() {
-            let k = self.grid.cells[c as usize].chunk;
-            if std::mem::replace(&mut self.queued[k as usize], true) {
-                self.queue.retain(|&q| q != k);
-            }
-            self.queue.push_front(k);
+            self.queue_chunk(c);
         }
         self.focus = Some(e.cell);
         self.suggest();
+    }
+
+    /// Makes the surroundings of a block wobble, returns the middle of its floor.
+    pub(crate) fn pop(&mut self, cell: u32, l: i32, added: bool) -> Vec3 {
+        let c = self.grid.cells[cell as usize].center;
+        let at = vec3(c.x, if l == 0 { 0.0 } else { mesh::floor(l) }, c.y);
+        if self.pops.len() == POPS {
+            self.pops.remove(0);
+        }
+        self.pops.push(Pop { at, age: 0.0, added });
+        at
+    }
+
+    /// The chunk of this cell is the next one to be rebuilt.
+    pub(crate) fn queue_chunk(&mut self, cell: u32) {
+        let k = self.grid.cells[cell as usize].chunk;
+        if self.queue.front() == Some(&k) {
+            return;
+        }
+        if std::mem::replace(&mut self.queued[k as usize], true) {
+            self.queue.retain(|&q| q != k);
+        }
+        self.queue.push_front(k);
     }
 
     // ---- tutorial -------------------------------------------------------
@@ -439,7 +485,7 @@ impl Game {
         }
     }
 
-    fn suggest(&mut self) {
+    pub(crate) fn suggest(&mut self) {
         self.ghost = None;
         let Some(lesson) = self.lesson else { return };
         let t = self.goal.target;
@@ -466,7 +512,7 @@ impl Game {
         self.queue = all.into();
     }
 
-    fn rebuild(&mut self, budget: Duration) {
+    pub(crate) fn rebuild(&mut self, budget: Duration) {
         if self.queue.is_empty() {
             return;
         }
@@ -475,16 +521,16 @@ impl Game {
         while let Some(k) = self.queue.pop_front() {
             let k = k as usize;
             self.queued[k] = false;
-            let m = build_chunk(&self.grid, &self.town, k);
+            let m = build_chunk(&self.grid, &self.town, self.style, k);
             r.upload(k, &m);
-            self.perches[k] = m.perches;
-            self.chimneys[k] = m.chimneys;
+            self.spots[k] = m.spots;
             if start.elapsed() > budget {
                 break;
             }
         }
-        self.all_perches = self.perches.concat();
-        self.all_chimneys = self.chimneys.concat();
+        self.all_perches = self.spots.iter().flat_map(|s| &s.perches).copied().collect();
+        self.all_chimneys = self.spots.iter().flat_map(|s| &s.chimneys).copied().collect();
+        self.life.walls_changed(&self.spots);
     }
 
     /// Builds a random little town around the center.
@@ -522,9 +568,32 @@ impl Game {
                 t.set(c, 2, color);
             }
         }
+        self.add_landmarks(&mut t, &mut r);
         let t = Town::load(self.grid.cells.len(), &t.save()).unwrap_or(t);
         self.replace(t);
         self.unsaved = true;
+    }
+
+    /// Some of the special buildings on the shore of a new town.
+    fn add_landmarks(&self, t: &mut Town, r: &mut Rng) {
+        let shore: Vec<u32> = (0..self.grid.cells.len() as u32)
+            .filter(|&c| t.top(c) >= 0 && self.grid.cells[c as usize].nbrs.iter().any(|&n| t.top(n) < 0))
+            .collect();
+        if shore.is_empty() {
+            return;
+        }
+        for lesson in [lessons::LIGHTHOUSE, lessons::WINDMILL, lessons::PIER, lessons::PIER] {
+            let focus = shore[r.below(shore.len())];
+            let side = self.grid.cells[focus as usize].center.normalize_or(Vec2::Y);
+            let color = if lesson == lessons::LIGHTHOUSE { 1 } else { 1 + r.below(COLORS) as u8 };
+            for _ in 0..14 {
+                let Some((c, l)) = lessons::next(&self.grid, t, lesson, focus, color, side) else { break };
+                t.set(c, l, color);
+                if lessons::around(&self.grid, t, c) >> lesson & 1 == 1 {
+                    break;
+                }
+            }
+        }
     }
 
     // ---- settings -------------------------------------------------------
@@ -548,6 +617,25 @@ impl Game {
         self.idle = 0.0;
     }
 
+    /// Season, weather and whether people decorate their houses.
+    pub fn set_world(&mut self, season: Season, forecast: Forecast, festive: bool, at_once: bool) {
+        self.weather.set(season, forecast);
+        if at_once {
+            self.weather.settle();
+        }
+        let style = Style { season, festive };
+        if style != self.style {
+            self.style = style;
+            self.rebuild_all();
+        }
+        self.idle = 0.0;
+    }
+
+    /// Makes the weather different every day.
+    pub fn seed(&mut self, seed: u32) {
+        self.weather.seed(seed);
+    }
+
     pub fn set_view(&mut self, yaw: f32, pitch: f32, dist: f32) {
         self.goal = Camera { yaw, pitch, dist, ..self.goal };
         self.cam = self.goal;
@@ -555,7 +643,7 @@ impl Game {
 
     /// True while something apart from the water moves.
     pub fn is_active(&self) -> bool {
-        self.idle < 2.5 || !self.queue.is_empty()
+        self.film.is_some() || self.idle < 2.5 || !self.queue.is_empty()
     }
 
     pub fn poll_event(&mut self) -> Option<Event> {
@@ -565,6 +653,9 @@ impl Game {
     // ---- input ----------------------------------------------------------
 
     pub fn touch_down(&mut self, id: i32, x: f32, y: f32) {
+        if self.film.is_some() {
+            return;
+        }
         self.idle = 0.0;
         self.spin = Vec2::ZERO;
         self.twist = 0.0;
@@ -764,7 +855,9 @@ impl Game {
     // ---- frame ----------------------------------------------------------
 
     pub fn frame(&mut self, dt: f32) {
-        self.watch_speed(dt);
+        if self.film.is_none() {
+            self.watch_speed(dt);
+        }
         // A long press takes the same time on slow devices.
         let passed = dt.clamp(0.0, 0.2);
         let dt = dt.clamp(0.0, 0.05);
@@ -811,8 +904,19 @@ impl Game {
         self.draw_ghost();
         self.draw_cursor(dt);
         let (right, up) = (self.cam.right(), self.cam.right().cross(-self.cam.dir()).normalize());
-        let birds = if self.day > 0.93 { 0 } else { [3, 6, 10, 14][STEPS[self.step].0 as usize] };
+        self.weather.update(dt);
+        let sky = self.weather.cover(Sky::at(self.day));
+        let tier = STEPS[self.step].0 as usize;
+        let back = vec3(self.cam.yaw.sin(), 0.0, self.cam.yaw.cos());
+        let eye = Eye { target: self.cam.target, dist: self.cam.dist, back, right, up };
+        let mood = Mood { rain: self.weather.rain(), winter: self.style.season == Season::Winter, night: sky.night };
+        self.life.update(&mut self.fx.mesh, dt, self.time, &self.grid, &self.town, &self.spots, &eye, mood, tier);
+        let birds = if self.day > 0.93 { 0 } else { [3, 6, 10, 14][tier] };
         self.fx.update(dt, self.time, &self.all_perches, &self.all_chimneys, birds, right, up);
+        // Last, because it is in front of everything.
+        let (grid, town) = (&self.grid, &self.town);
+        let water = |p: Vec2| grid.cell_at(p).is_none_or(|c| town.top(c) < 0);
+        self.weather.draw(&mut self.fx.mesh, &eye, self.time, sky.night, [90, 160, 260, 380][tier], water);
 
         let (w, h) = self.size;
         let view = View {
@@ -824,7 +928,8 @@ impl Game {
             dist: self.cam.dist,
             time: self.time,
             pops: self.pops.iter().map(|p| p.at.extend(p.strength())).collect(),
-            sky: Sky::at(self.day),
+            sky,
+            climate: self.weather.climate(self.cam.dist),
         };
         if let Some(r) = &mut self.renderer {
             r.draw(&view, &self.fx.mesh);
@@ -1051,7 +1156,7 @@ mod tests {
                     g.set_color(3);
                 }
                 g.teach(known, Some(lesson));
-                for _ in 0..14 {
+                for _ in 0..18 {
                     if lesson == lessons::LOOK {
                         g.touch_down(1, 100.0, 100.0);
                         g.touch_move(1, 200.0, 100.0);
@@ -1088,6 +1193,25 @@ mod tests {
         let from = vec3(m.x * 9.0, 12.0, m.y * 9.0);
         let to = vec3(m.x, mesh::floor(2) + 0.4, m.y);
         assert_eq!(g.cast(from, (to - from).normalize()).unwrap().free, Some(t));
+    }
+
+    #[test]
+    fn people_live_on_the_ground() {
+        let mut g = Game::new();
+        g.surprise(4);
+        g.set_world(Season::Winter, Forecast::Changing, true, true);
+        g.spots = (0..g.spots.len()).map(|k| build_chunk(&g.grid, &g.town, g.style, k).spots).collect();
+        for i in 0..4000 {
+            g.frame(0.033);
+            assert!(g.life.on_ground(&g.grid, &g.town));
+            if i % 50 == 0 {
+                let c = g.grid.cell_at(Vec2::from_angle(i as f32) * (i % 9) as f32).unwrap();
+                let level = g.town.top(c) + 1;
+                g.place(Target { cell: c, level });
+            }
+        }
+        let (people, cats, lit) = g.life.count();
+        assert!(people > 5 && cats > 1 && lit > 0, "{people} {cats} {lit}");
     }
 
     #[test]
@@ -1132,7 +1256,7 @@ mod speed {
         let mut times: Vec<(f32, usize, usize)> = (0..g.grid.chunk_cells.len())
             .map(|k| {
                 let s = Instant::now();
-                let m = build_chunk(&g.grid, &g.town, k);
+                let m = build_chunk(&g.grid, &g.town, g.style, k);
                 (s.elapsed().as_secs_f32() * 1e3, m.base.vertices(), m.detail.vertices())
             })
             .collect();

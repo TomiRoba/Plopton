@@ -65,6 +65,11 @@
         <item>通り抜け</item>
         <item>テラス</item>
         <item>秘密の庭</item>
+        <item>灯台</item>
+        <item>風車</item>
+        <item>市場</item>
+        <item>桟橋</item>
+        <item>小さな橋</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>水面の光っている場所をタップします。</item>
@@ -78,6 +83,11 @@
         <item>高い家2軒を上の階でつなぐと、下にアーチが開きます。</item>
         <item>低い家の2方向を高くすると、その屋根がテラスになることがあります。</item>
         <item>空き地を家でぐるりと囲むと、中に庭が育ちます。</item>
+        <item>水辺に同じ色で5階まで、ぽつんと積みます。夜になると明かりが海を照らします。</item>
+        <item>まわりがすべて空き地の場所に3階まで建てます。</item>
+        <item>家のそばに開けた広場を残すと、真ん中に屋台が並びます。</item>
+        <item>水辺の家の前に陸地をひとつだけ置くと、舟のある桟橋になります。</item>
+        <item>ひとつ空けて高い家を2軒建てると、上のほうに橋がかかることがあります。</item>
     </string-array>
     <string name="theme">テーマ</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>草原</item>
         <item>夕暮れ</item>
     </string-array>
+    <string name="season">季節</string>
+    <string-array name="season_names">
+        <item>カレンダーどおり</item>
+        <item>春</item>
+        <item>夏</item>
+        <item>秋</item>
+        <item>冬</item>
+    </string-array>
+    <string name="weather">天気</string>
+    <string-array name="weather_names">
+        <item>うつり変わる</item>
+        <item>晴れ</item>
+        <item>雨または雪</item>
+        <item>霧</item>
+    </string-array>
+    <string name="festive">お祭りの飾り</string>
+    <string name="music">音楽</string>
+    <string name="film">町が育つ動画</string>
+    <string name="film_making">撮影中… %1$d%%</string>
+    <string name="film_saved">動画をギャラリーに保存しました</string>
+    <string name="film_failed">動画を作れませんでした</string>
+    <string name="share">共有</string>
+    <string name="discovered">発見: %1$s</string>
 </resources>

@@ -65,6 +65,11 @@
         <item>Прохід</item>
         <item>Тераса</item>
         <item>Таємний сад</item>
+        <item>Маяк</item>
+        <item>Млин</item>
+        <item>Ринок</item>
+        <item>Причал</item>
+        <item>Місток</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Торкніться місця на воді, що світиться.</item>
@@ -78,6 +83,11 @@
         <item>З’єднайте два високі будинки верхнім поверхом, і під ним відкриється арка.</item>
         <item>Побудуйте вище з двох боків від низького будинку. Його дах може стати терасою.</item>
         <item>Замкніть кільце будинків навколо порожнього місця, і всередині виросте сад.</item>
+        <item>Постав п’ять поверхів одного кольору окремо від усіх біля води. Уночі маяк світить променем.</item>
+        <item>Збудуй три поверхи посеред порожньої землі, щоб вона була з усіх боків.</item>
+        <item>Залиш біля будинку відкриту площу. Посередині з’являться прилавки.</item>
+        <item>Постав один шматочок землі перед будинком біля води. Він стане причалом із човном.</item>
+        <item>Збудуй два високі будинки через одне вільне місце. Високо між ними може з’явитися місток.</item>
     </string-array>
     <string name="theme">Тема</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Луг</item>
         <item>Сутінки</item>
     </string-array>
+    <string name="season">Пора року</string>
+    <string-array name="season_names">
+        <item>За календарем</item>
+        <item>Весна</item>
+        <item>Літо</item>
+        <item>Осінь</item>
+        <item>Зима</item>
+    </string-array>
+    <string name="weather">Погода</string>
+    <string-array name="weather_names">
+        <item>Змінюється сама</item>
+        <item>Ясно</item>
+        <item>Дощ або сніг</item>
+        <item>Туман</item>
+    </string-array>
+    <string name="festive">Святкові прикраси</string>
+    <string name="music">Музика</string>
+    <string name="film">Відео: як росте місто</string>
+    <string name="film_making">Знімаємо… %1$d%%</string>
+    <string name="film_saved">Відео збережено в галерею</string>
+    <string name="film_failed">Не вдалося зняти відео</string>
+    <string name="share">Поділитися</string>
+    <string name="discovered">Відкриття: %1$s</string>
 </resources>

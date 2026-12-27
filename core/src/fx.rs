@@ -13,7 +13,12 @@ pub struct FxMesh {
 
 impl FxMesh {
     pub fn tri(&mut self, p: [Vec3; 3], c: Vec3, a: f32) {
-        for q in p {
+        self.shaded(p, c, [a; 3]);
+    }
+
+    /// Triangle with an own opacity for every corner.
+    pub fn shaded(&mut self, p: [Vec3; 3], c: Vec3, a: [f32; 3]) {
+        for (q, a) in p.into_iter().zip(a) {
             let mut v = vertex(q, Vec3::Y, c.to_array(), 0);
             v.col[3] = (a * 255.0).clamp(0.0, 255.0) as u8;
             self.verts.push(v);

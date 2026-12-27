@@ -20,9 +20,12 @@ import android.widget.TextView;
 final class Coach extends FrameLayout {
     static final int[] PICTURES = {
         R.drawable.lesson_0, R.drawable.lesson_1, R.drawable.lesson_2, R.drawable.lesson_3, R.drawable.lesson_4, R.drawable.lesson_5,
-        R.drawable.lesson_6, R.drawable.lesson_7, R.drawable.lesson_8, R.drawable.lesson_9, R.drawable.lesson_10
+        R.drawable.lesson_6, R.drawable.lesson_7, R.drawable.lesson_8, R.drawable.lesson_9, R.drawable.lesson_10, R.drawable.lesson_11,
+        R.drawable.lesson_12, R.drawable.lesson_13, R.drawable.lesson_14, R.drawable.lesson_15
     };
     static final int COUNT = PICTURES.length;
+    /** The tutorial ends here, everything after it waits to be discovered. */
+    static final int BASICS = 11;
 
     interface Listener {
         /** The lesson which the game should teach now, -1 for none. */
@@ -138,8 +141,8 @@ final class Coach extends FrameLayout {
 
     private void next() {
         int l = lesson + 1;
-        while (l < COUNT && (known >> l & 1) == 1) l++;
-        if (single || l >= COUNT) finish(!single);
+        while (l < BASICS && (known >> l & 1) == 1) l++;
+        if (single || l >= BASICS) finish(!single);
         else show(l);
     }
 
@@ -150,7 +153,7 @@ final class Coach extends FrameLayout {
         picture.setImageResource(PICTURES[l]);
         title.setText(titles[l]);
         text.setText(texts[l]);
-        count.setText(single ? "" : (l + 1) + "/" + COUNT);
+        count.setText(single ? "" : (l + 1) + "/" + BASICS);
         setVisibility(VISIBLE);
         card.setAlpha(0f);
         card.setTranslationY(ui.dp(24));

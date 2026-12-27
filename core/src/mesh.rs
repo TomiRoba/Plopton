@@ -10,6 +10,9 @@ use crate::hash;
 use crate::town::{Town, COLORS, LEVELS};
 use glam::{vec2, vec3, Vec2, Vec3};
 
+mod landmarks;
+pub(crate) use landmarks::Landmark;
+
 /// Height of the ground above the water.
 pub const GROUND: f32 = 0.32;
 /// Height of one storey.
@@ -36,6 +39,11 @@ pub mod mat {
     pub const PAVING: i8 = 10;
     pub const SHINGLES: i8 = 11;
     pub const SEAMS: i8 = 12;
+    /// Lawns, leaves and crowns change their colour with the seasons.
+    pub const GRASS: i8 = 13;
+    pub const TREE: i8 = 14;
+    /// Lamp in the colour of the vertex.
+    pub const BULB: i8 = 15;
 }
 
 #[repr(C)]
@@ -207,15 +215,55 @@ impl Look {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Season {
+    Spring,
+    #[default]
+    Summer,
+    Autumn,
+    Winter,
+}
+
+/// What a town is decorated with.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Style {
+    pub season: Season,
+    pub festive: bool,
+}
+
+/// Pane at which somebody may show up, `at` is the middle of its lower edge.
+#[derive(Clone, Copy, Debug)]
+pub struct Window {
+    pub at: Vec3,
+    pub n: Vec3,
+    pub half: f32,
+    pub height: f32,
+}
+
+/// Places where something moves or lives.
+#[derive(Default)]
+pub struct Spots {
+    /// Where birds like to sit.
+    pub perches: Vec<Vec3>,
+    pub chimneys: Vec<Vec3>,
+    /// Tops of roofs which are flat enough for a cat.
+    pub roofs: Vec<Vec3>,
+    /// Shade on terraces.
+    pub seats: Vec<Vec3>,
+    pub windows: Vec<Window>,
+    /// Hub of the sails and the direction in which they look.
+    pub mills: Vec<(Vec3, Vec3)>,
+    /// Lamps of lighthouses.
+    pub beacons: Vec<Vec3>,
+}
+
 #[derive(Default)]
 pub struct ChunkMesh {
     pub base: Layer,
     pub detail: Layer,
     /// Foam around the shore; the normal's x is the distance to land, 0..127.
     pub foam: Layer,
-    /// Places where birds like to sit.
-    pub perches: Vec<Vec3>,
-    pub chimneys: Vec<Vec3>,
+    pub spots: Spots,
     pub top: f32,
 }
 
@@ -283,11 +331,12 @@ fn v3(p: Vec2, y: f32) -> Vec3 {
 pub(crate) struct Builder<'a> {
     g: &'a Grid,
     t: &'a Town,
+    style: Style,
     out: ChunkMesh,
 }
 
-pub fn build_chunk(g: &Grid, t: &Town, chunk: usize) -> ChunkMesh {
-    let mut b = Builder::new(g, t);
+pub fn build_chunk(g: &Grid, t: &Town, style: Style, chunk: usize) -> ChunkMesh {
+    let mut b = Builder { style, ..Builder::new(g, t) };
     for &c in &g.chunk_cells[chunk] {
         b.cell(c);
     }
@@ -299,7 +348,7 @@ pub fn build_chunk(g: &Grid, t: &Town, chunk: usize) -> ChunkMesh {
 
 impl<'a> Builder<'a> {
     pub(crate) fn new(g: &'a Grid, t: &'a Town) -> Self {
-        Builder { g, t, out: ChunkMesh::default() }
+        Builder { g, t, style: Style::default(), out: ChunkMesh::default() }
     }
 }
 
@@ -385,6 +434,7 @@ impl Builder<'_> {
     }
 
     fn cell(&mut self, c: u32) {
+        self.spans(c);
         let top = self.t.top(c);
         if top < 0 {
             return;
@@ -393,11 +443,13 @@ impl Builder<'_> {
         if self.t.solid(c, 0) {
             self.ground(c);
         }
+        if let Some(kind) = self.landmark(c) {
+            self.tower(c, kind);
+            return;
+        }
         for l in 1..=top {
             if self.t.solid(c, l) {
                 self.house(c, l);
-            } else {
-                self.laundry(c, l);
             }
         }
     }
@@ -407,9 +459,14 @@ impl Builder<'_> {
     fn ground(&mut self, c: u32) {
         let (g, t) = (self.g, self.t);
         let cell = &g.cells[c as usize];
+        if self.pier(c) {
+            self.jetty(c);
+            return;
+        }
         let group = |n: u32| t.solid(n, 0);
         for i in 0..cell.nbrs.len() {
-            if t.solid(cell.nbrs[i], 0) {
+            let pier = cell.nbrs[i] != NONE && self.pier(cell.nbrs[i]);
+            if t.solid(cell.nbrs[i], 0) && !pier {
                 continue;
             }
             let f = self.frame(c, i, 0.0);
@@ -420,6 +477,9 @@ impl Builder<'_> {
                 [dark, dark, light, light],
                 mat::PLAIN,
             );
+            if pier {
+                continue;
+            }
             self.band(c, i, [GROUND - 0.09, GROUND + 0.015], 0.045, STONE_LIGHT, &group);
             for s in 0..3 {
                 let h = hash(c, i as u32, 100 + s);
@@ -454,10 +514,13 @@ impl Builder<'_> {
         }
         if t.garden[c as usize] {
             self.garden(c);
+        } else if self.market(c) {
+            self.plaza_floor(c);
+            self.stalls(c);
         } else {
             self.plaza(c);
         }
-        self.out.perches.push(v3(cell.center, GROUND + 0.02));
+        self.out.spots.perches.push(v3(cell.center, GROUND + 0.02));
     }
 
     fn quay_steps(&mut self, f: &Frame) {
@@ -486,12 +549,17 @@ impl Builder<'_> {
         l.poly([p(0.02, 0.1, y1), p(0.09, 0.1, y1), p(0.09, -0.1, y1), p(0.02, -0.1, y1)], [mul(WOOD, 1.6); 4], mat::BOAT);
     }
 
+    fn plaza_floor(&mut self, c: u32) {
+        let h = hash(c, 7, 7);
+        let tone = [COBBLE, COBBLE, mix(COBBLE, STONE, 0.6), mix(COBBLE, rgb(0xD9A77E), 0.35)][(h >> 4 & 3) as usize];
+        self.slab(c, GROUND, mul(tone, 0.95 + (h % 8) as f32 * 0.012), true, mat::PAVING);
+    }
+
     fn plaza(&mut self, c: u32) {
         let g = self.g;
         let cell = &g.cells[c as usize];
         let h = hash(c, 7, 7);
-        let tone = [COBBLE, COBBLE, mix(COBBLE, STONE, 0.6), mix(COBBLE, rgb(0xD9A77E), 0.35)][(h >> 4 & 3) as usize];
-        self.slab(c, GROUND, mul(tone, 0.95 + (h % 8) as f32 * 0.012), true, mat::PAVING);
+        self.plaza_floor(c);
         // Some street furniture next to walls.
         for (i, &n) in cell.nbrs.iter().enumerate() {
             if !self.t.solid(n, 1) || self.door(n, self.back(n, c), 1) {
@@ -531,7 +599,14 @@ impl Builder<'_> {
             let l = &mut self.out.detail;
             prism(l, b, 0.018, 0.5, 5, IRON);
             lamp(l, b + Vec3::Y * 0.53, 0.036);
+        } else if cell.nbrs.iter().all(|&n| self.landmark_free(n)) && !self.t.solid(c, 2) {
+            self.seasonal(c, hash(c, 13, 0));
         }
+    }
+
+    /// Mills need room for their sails.
+    fn landmark_free(&self, n: u32) -> bool {
+        n == NONE || self.landmark(n).is_none()
     }
 
     fn back(&self, n: u32, c: u32) -> usize {
@@ -549,17 +624,13 @@ impl Builder<'_> {
 
     fn garden(&mut self, c: u32) {
         let h = hash(c, 11, 0);
-        self.slab(c, GROUND + 0.012, mul(GRASS, 0.95 + (h % 10) as f32 * 0.01), true, mat::PLAIN);
+        self.slab(c, GROUND + 0.012, mul(GRASS, 0.95 + (h % 10) as f32 * 0.01), true, mat::GRASS);
         let center = self.g.cells[c as usize].center;
         if h % 5 < 2 {
             let b = v3(center, GROUND);
             let k = 0.85 + (h >> 8 & 15) as f32 * 0.03;
-            prism(&mut self.out.base, b, 0.045, 0.5 * k, 5, WOOD);
             let leaf = mix(GRASS, rgb(if h % 7 == 0 { 0xE79A4C } else { 0x4C8C4A }), 0.6);
-            let l = &mut self.out.base;
-            blob(l, b + vec3(0.0, 0.66 * k, 0.0), 0.27 * k, leaf);
-            blob(l, b + vec3(0.14, 0.54 * k, 0.06), 0.18 * k, mul(leaf, 0.93));
-            blob(l, b + vec3(-0.12, 0.56 * k, -0.08), 0.19 * k, mul(leaf, 1.05));
+            self.tree(b, k, leaf);
         }
         for s in 0..9 {
             let r = hash(c, 12, s);
@@ -610,6 +681,7 @@ impl Builder<'_> {
             && self.walkable(n, l - 1)
             && self.frame(c, i, 0.0).w > 0.45
             && hash(c, i as u32, 20 + l as u32) % 100 < 42
+            || l >= 2 && n != NONE && self.bridge(n, l).is_some_and(|k| k % 2 == self.back(n, c) % 2)
     }
 
     fn wall(&mut self, c: u32, i: usize, l: i32) {
@@ -786,9 +858,10 @@ impl Builder<'_> {
         let trim = look.trim;
         let lit = mul(GLASS, if h >> 9 & 7 < 4 { 1.0 } else { 0.72 });
         let kind = look.pick(10, 8);
-        let (b, d) = (&mut self.out.base, &mut self.out.detail);
         let (mut hw, v0, mut v1) = (if f.w < 0.6 { 0.085 } else { 0.115 }, 0.3, 0.62);
         let mut bars = 1;
+        self.out.spots.windows.push(Window { at: f.at(m, v0 + 0.01, 0.032), n: f.n, half: 0.07, height: 0.26 });
+        let (b, d) = (&mut self.out.base, &mut self.out.detail);
         match kind {
             0 | 1 => {
                 // Round top
@@ -946,9 +1019,10 @@ impl Builder<'_> {
         }
         let h = hash(c, l as u32, 41);
         let p = v3(cell.center, y);
-        let d = &mut self.out.detail;
         match h % 4 {
             0 => {
+                self.out.spots.seats.push(p + vec3(0.12, 0.0, 0.08));
+                let d = &mut self.out.detail;
                 // Parasol
                 prism(d, p, 0.012, 0.42, 4, FRAME);
                 let col = rgb(PALETTE[(h >> 8) as usize % COLORS].0);
@@ -1080,11 +1154,15 @@ impl Builder<'_> {
                 let o = &mut self.out.base;
                 o.flat([b - t, a - t, a, b], mul(tile, 0.72));
                 o.flat([pb - t, pa - t, a - t, b - t], mul(tile, 0.8));
+                if self.style.festive && self.style.season == Season::Winter && look.pick(27, 5) < 2 {
+                    self.eaves(a, b, look.id);
+                }
             }
         }
-        self.out.perches.push(apex);
+        self.out.spots.perches.push(apex);
         let spire = height > ROOF * 1.6;
         if !spire {
+            self.out.spots.roofs.push(apex);
             // Only slopes with a straight eave have room for windows.
             let slopes: Vec<usize> =
                 (0..n).filter(|&i| !up[i] && !rim[i].1 && !rim[(i + 1) % n].1 && self.frame(c, i, y).w > 0.62).collect();
@@ -1118,7 +1196,7 @@ impl Builder<'_> {
                     prism(b, o + Vec3::Y * 0.2, 0.078, 0.035, 7, mul(STONE, 0.75));
                 }
             }
-            self.out.chimneys.push(o + Vec3::Y * 0.3);
+            self.out.spots.chimneys.push(o + Vec3::Y * 0.3);
         }
     }
 
@@ -1207,40 +1285,6 @@ impl Builder<'_> {
             }
         }
     }
-
-    /// Clothes line across a gap between two houses.
-    fn laundry(&mut self, c: u32, l: i32) {
-        let nbrs = &self.g.cells[c as usize].nbrs;
-        let h = hash(c, l as u32, 60);
-        if l < 2 || nbrs.len() != 4 || h % 3 != 0 || self.t.solid(c, l + 1) {
-            return;
-        }
-        let s = nbrs.iter().map(|&n| self.t.solid(n, l)).collect::<Vec<_>>();
-        let i = match (s[0] && s[2], s[1] && s[3]) {
-            (true, false) => 0,
-            (false, true) => 1,
-            _ => return,
-        };
-        let (f, g) = (self.frame(c, i, floor(l) + 0.6), self.frame(c, i + 2, floor(l) + 0.6));
-        let (a, b) = (f.at(f.w * 0.5, 0.0, 0.0), g.at(g.w * 0.5, 0.0, 0.0));
-        let at = |t: f32| a.lerp(b, t) - Vec3::Y * (0.28 * t * (1.0 - t));
-        let d = &mut self.out.detail;
-        let up = Vec3::Y * 0.008;
-        for k in 0..6 {
-            let (p, q) = (at(k as f32 / 6.0), at((k + 1) as f32 / 6.0));
-            d.flat([p - up, q - up, q + up, p + up], FRAME);
-            d.flat([q - up, p - up, p + up, q + up], FRAME);
-        }
-        for k in 0..4 {
-            let r = hash(h, k, 61);
-            let t = 0.16 + 0.18 * k as f32;
-            let (p, q) = (at(t), at(t + 0.11));
-            let drop = Vec3::Y * (0.13 + (r % 4) as f32 * 0.03);
-            let col = if r >> 8 & 1 == 0 { FRAME } else { rgb(PALETTE[(r >> 10) as usize % COLORS].0) };
-            d.poly([p - drop, q - drop, q, p], [col; 4], mat::LEAF);
-            d.poly([q - drop, p - drop, p, q], [col; 4], mat::LEAF);
-        }
-    }
 }
 
 // ---- primitives ---------------------------------------------------------
@@ -1286,18 +1330,22 @@ fn disc(l: &mut Layer, f: &Frame, u: f32, v: f32, r: f32, d: f32, c: Rgb, m: i8)
 
 /// Smooth low poly ball for leaves and flowers.
 fn blob(l: &mut Layer, m: Vec3, r: f32, c: Rgb) {
+    blob_of(l, m, r, c, mat::LEAF);
+}
+
+fn blob_of(l: &mut Layer, m: Vec3, r: f32, c: Rgb, material: i8) {
     const N: usize = 6;
     let (v, idx) = l.room(2 + 2 * N);
     let b = v.len() as u16;
-    v.push(vertex(m + Vec3::Y * r, Vec3::Y, mul(c, 1.08), mat::LEAF));
+    v.push(vertex(m + Vec3::Y * r, Vec3::Y, mul(c, 1.08), material));
     for (ring, (y, s)) in [(0.45, 0.89), (-0.45, 0.89)].into_iter().enumerate() {
         for i in 0..N {
             let a = (i as f32 + ring as f32 * 0.5) / N as f32 * std::f32::consts::TAU;
             let n = vec3(a.cos() * s, y, a.sin() * s);
-            v.push(vertex(m + n * r, n, mul(c, if ring == 0 { 1.0 } else { 0.8 }), mat::LEAF));
+            v.push(vertex(m + n * r, n, mul(c, if ring == 0 { 1.0 } else { 0.8 }), material));
         }
     }
-    v.push(vertex(m - Vec3::Y * r, -Vec3::Y, mul(c, 0.7), mat::LEAF));
+    v.push(vertex(m - Vec3::Y * r, -Vec3::Y, mul(c, 0.7), material));
     let n = N as u16;
     for i in 0..n {
         let j = (i + 1) % n;
@@ -1310,6 +1358,8 @@ fn blob(l: &mut Layer, m: Vec3, r: f32, c: Rgb) {
 mod tests {
     use super::*;
     use crate::Rng;
+
+    const WINTER: Style = Style { season: Season::Winter, festive: true };
 
     #[test]
     fn random_towns_give_valid_geometry() {
@@ -1330,7 +1380,7 @@ mod tests {
         }
         t.update_gardens(&g);
         for k in 0..g.chunk_cells.len() {
-            let m = build_chunk(&g, &t, k);
+            let m = build_chunk(&g, &t, WINTER, k);
             for l in [&m.base, &m.detail, &m.foam] {
                 for (v, i) in &l.parts {
                     assert!(v.iter().all(|v| v.pos.iter().all(|x| x.is_finite() && x.abs() < 200.0)));
@@ -1346,7 +1396,7 @@ mod tests {
         let mut t = Town::new(g.cells.len());
         let c = g.cell_at(Vec2::ZERO).unwrap();
         t.set(c, 0, 1);
-        let m = build_chunk(&g, &t, g.cells[c as usize].chunk as usize);
+        let m = build_chunk(&g, &t, Style::default(), g.cells[c as usize].chunk as usize);
         let (v, _) = &m.base.parts[0];
         let mid = g.cells[c as usize].center;
         let p = vec2(v[0].pos[0], v[0].pos[2]) - mid;
@@ -1371,7 +1421,7 @@ mod tests {
         let sig = |t: &Town| -> Vec<u64> {
             (0..g.chunk_cells.len())
                 .map(|k| {
-                    let m = build_chunk(&g, t, k);
+                    let m = build_chunk(&g, t, WINTER, k);
                     let mut h = 0u64;
                     for l in [&m.base, &m.detail] {
                         for (v, _) in &l.parts {

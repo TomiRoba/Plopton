@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
@@ -38,6 +39,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.OutputStream;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Locale;
 
@@ -45,6 +47,8 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private static final String[] LANGUAGES = {
         "", "en", "ru", "uk", "ja", "ko", "zh-CN", "zh-TW", "es", "pt", "fr", "de", "it", "pl", "tr", "id", "hi"
     };
+    /** Countries where summer is in January. */
+    private static final String SOUTH = "AR AU BO BR BW CL FJ LS MG MU MZ NA NZ PE PY SZ UY VU ZA ZM ZW";
     private static final int[] QUALITY = {R.string.auto, R.string.low, R.string.medium, R.string.high, R.string.ultra};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -58,6 +62,8 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private ImageView undo, redo, eraser, show;
     private View curtain;
     private Intro intro;
+    private Film film;
+    private FilmScreen filmScreen;
     private Panel sheet;
     private ScrollView sheetScroll;
     private Coach coach;
@@ -102,6 +108,8 @@ public final class MainActivity extends Activity implements GameView.Listener {
         Native.quality(tier, step);
         Native.color(prefs.getInt("color", 0));
         Native.day(prefs.getInt("day", 42) / 100f, true);
+        Native.seed((int) System.currentTimeMillis());
+        applyWorld(true);
         // The native game outlives the activity, load only what it does not have yet.
         if (Native.blocks() == 0) {
             byte[] data = towns.load(town);
@@ -181,12 +189,34 @@ public final class MainActivity extends Activity implements GameView.Listener {
     protected void onResume() {
         super.onResume();
         game.onResume();
+        applyWorld(false);
         sound.resume();
         handler.postDelayed(autosave, 4000);
     }
 
+    /** The calendar may have moved on since the last time. */
+    @SuppressWarnings("deprecation")
+    private int season() {
+        int s = prefs.getInt("season", 0);
+        if (s > 0) return s - 1;
+        int month = Calendar.getInstance().get(Calendar.MONTH);
+        // Of the phone, a language chosen in the game has no country.
+        String country = Resources.getSystem().getConfiguration().locale.getCountry();
+        if (country.length() == 2 && SOUTH.contains(country)) month += 6;
+        // December to February is winter, March begins spring.
+        return (month + 10) % 12 / 3;
+    }
+
+    private void applyWorld(boolean now) {
+        final int season = season(), weather = prefs.getInt("weather", 0);
+        final boolean festive = prefs.getBoolean("festive", true);
+        if (now) Native.world(season, weather, festive, true);
+        else game.run(() -> Native.world(season, weather, festive, false));
+    }
+
     @Override
     protected void onPause() {
+        if (film != null) film.cancel();
         handler.removeCallbacks(autosave);
         game.onPause();
         sound.pause();
@@ -212,7 +242,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (sheet != null) {
+        if (filmScreen != null) {
+            if (film != null) film.cancel();
+            else closeFilm();
+        } else if (sheet != null) {
             closeSheet();
         } else if (hud.getVisibility() != View.VISIBLE) {
             showHud(true);
@@ -451,7 +484,16 @@ public final class MainActivity extends Activity implements GameView.Listener {
         LinearLayout l = openSheet(R.string.settings, animated);
         l.addView(ui.slider(R.string.time_of_day, prefs.getInt("day", 42), v -> {
             prefs.edit().putInt("day", v).apply();
+            sound.setDay(v);
             game.run(() -> Native.day(v / 100f, false));
+        }));
+        String[] seasons = getResources().getStringArray(R.array.season_names);
+        String[] weathers = getResources().getStringArray(R.array.weather_names);
+        l.addView(ui.row(getString(R.string.season), seasons[prefs.getInt("season", 0)], v -> choose(R.string.season, seasons, "season")));
+        l.addView(ui.row(getString(R.string.weather), weathers[prefs.getInt("weather", 0)], v -> choose(R.string.weather, weathers, "weather")));
+        l.addView(ui.toggle(R.string.festive, prefs.getBoolean("festive", true), on -> {
+            prefs.edit().putBoolean("festive", on).apply();
+            applyWorld(false);
         }));
 
         l.addView(ui.heading(R.string.theme));
@@ -461,6 +503,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
         l.addView(ui.slider(R.string.effects, prefs.getInt("sound", 80), v -> {
             prefs.edit().putInt("sound", v).apply();
             sound.setVolume(v / 100f);
+        }));
+        l.addView(ui.slider(R.string.music, prefs.getInt("music", 45), v -> {
+            prefs.edit().putInt("music", v).apply();
+            sound.setMusic(v / 100f);
         }));
         l.addView(ui.slider(R.string.sea, prefs.getInt("ambience", 50), v -> {
             prefs.edit().putInt("ambience", v).apply();
@@ -485,6 +531,15 @@ public final class MainActivity extends Activity implements GameView.Listener {
             updater.start();
         }));
         l.addView(ui.button(getString(R.string.source_code), false, v -> browse(getString(R.string.source_url))));
+    }
+
+    private void choose(int title, String[] names, String key) {
+        dialog().setTitle(title).setSingleChoiceItems(names, prefs.getInt(key, 0), (d, i) -> {
+            d.dismiss();
+            prefs.edit().putInt(key, i).apply();
+            applyWorld(false);
+            openSettings(false);
+        }).show();
     }
 
     private void chooseQuality() {
@@ -588,6 +643,7 @@ public final class MainActivity extends Activity implements GameView.Listener {
             final int seed = (int) System.nanoTime();
             switchTown(towns.create(), () -> Native.surprise(seed));
         }));
+        if (Native.blocks() > 0) l.addView(ui.button(getString(R.string.film), false, v -> makeFilm()));
         l.addView(ui.button(getString(R.string.share_code), false, v -> game.run(() -> {
             String code = Native.code();
             handler.post(() -> share(code));
@@ -680,12 +736,71 @@ public final class MainActivity extends Activity implements GameView.Listener {
 
     // ---- photo ----------------------------------------------------------
 
-    private void photo() {
+    /** Between Android 6 and 9 the gallery needs a permission, which may have to be asked for first. */
+    private boolean mayStore(int purpose) {
         boolean old = Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29;
-        if (old && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
-            return;
-        }
+        if (!old || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) return true;
+        requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, purpose);
+        return false;
+    }
+
+    private void makeFilm() {
+        if (film != null || !mayStore(2)) return;
+        closeSheet();
+        game.run(() -> saveIfNeeded());
+        hud.setVisibility(View.INVISIBLE);
+        filmScreen = new FilmScreen(this, ui, new FilmScreen.Listener() {
+            @Override
+            public void onCancel() {
+                if (film != null) film.cancel();
+            }
+
+            @Override
+            public void onShare(Uri uri) {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, uri);
+                i.setClipData(ClipData.newRawUri(null, uri));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, getString(R.string.share)));
+            }
+
+            @Override
+            public void onClose() {
+                closeFilm();
+            }
+        });
+        root.addView(filmScreen);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        film = new Film(this, sound.tuneFile(), new Film.Listener() {
+            @Override
+            public void onProgress(float p) {
+                if (filmScreen != null) filmScreen.progress(p);
+            }
+
+            @Override
+            public void onDone(Uri uri) {
+                film = null;
+                if (filmScreen != null) filmScreen.done(uri);
+            }
+
+            @Override
+            public void onFailed(boolean cancelled) {
+                film = null;
+                closeFilm();
+                if (!cancelled) toast(getString(R.string.film_failed));
+            }
+        });
+        game.record(film);
+    }
+
+    private void closeFilm() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (filmScreen != null) root.removeView(filmScreen);
+        filmScreen = null;
+        showHud(true);
+    }
+
+    private void photo() {
+        if (!mayStore(1)) return;
         sound.click();
         curtain.setBackgroundColor(0xFFFFFFFF);
         curtain.setVisibility(View.VISIBLE);
@@ -699,7 +814,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) photo();
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            if (code == 2) makeFilm();
+            else photo();
+        }
     }
 
     private boolean storePhoto(Bitmap b) {
@@ -754,6 +872,10 @@ public final class MainActivity extends Activity implements GameView.Listener {
     private void learned(int lesson) {
         prefs.edit().putInt("known", prefs.getInt("known", 0) | 1 << lesson).apply();
         coach.learned(lesson);
+        if (lesson >= Coach.BASICS && coach.lesson() != lesson) {
+            sound.click();
+            toast(getString(R.string.discovered, getResources().getStringArray(R.array.lesson_titles)[lesson]));
+        }
         if (coach.lesson() == lesson) sound.click();
     }
 

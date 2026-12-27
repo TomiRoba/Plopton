@@ -65,6 +65,11 @@
         <item>Pasaje</item>
         <item>Terraza</item>
         <item>Jardín secreto</item>
+        <item>Faro</item>
+        <item>Molino</item>
+        <item>Mercado</item>
+        <item>Muelle</item>
+        <item>Puente</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Toca el lugar que brilla en el agua.</item>
@@ -78,6 +83,11 @@
         <item>Une dos casas altas con un piso superior y debajo se abrirá un arco.</item>
         <item>Construye más alto a dos lados de una casa baja. Su tejado puede convertirse en terraza.</item>
         <item>Cierra un anillo de casas alrededor de un hueco y dentro crecerá un jardín.</item>
+        <item>Apila cinco pisos de un solo color, aislados junto al agua. De noche brilla su luz.</item>
+        <item>Construye tres pisos en medio de suelo vacío por todos los lados.</item>
+        <item>Deja una plaza abierta junto a una casa. En el centro aparecerán puestos.</item>
+        <item>Pon un solo trozo de tierra delante de una casa junto al agua. Será un muelle con una barca.</item>
+        <item>Construye dos casas altas con un hueco libre entre ellas. Arriba puede aparecer un puente.</item>
     </string-array>
     <string name="theme">Tema</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Prado</item>
         <item>Crepúsculo</item>
     </string-array>
+    <string name="season">Estación</string>
+    <string-array name="season_names">
+        <item>Según el calendario</item>
+        <item>Primavera</item>
+        <item>Verano</item>
+        <item>Otoño</item>
+        <item>Invierno</item>
+    </string-array>
+    <string name="weather">Tiempo</string>
+    <string-array name="weather_names">
+        <item>Cambiante</item>
+        <item>Despejado</item>
+        <item>Lluvia o nieve</item>
+        <item>Niebla</item>
+    </string-array>
+    <string name="festive">Adornos de fiesta</string>
+    <string name="music">Música</string>
+    <string name="film">Vídeo de la ciudad creciendo</string>
+    <string name="film_making">Grabando… %1$d%%</string>
+    <string name="film_saved">El vídeo está en tu galería</string>
+    <string name="film_failed">No se pudo hacer el vídeo</string>
+    <string name="share">Compartir</string>
+    <string name="discovered">Descubierto: %1$s</string>
 </resources>

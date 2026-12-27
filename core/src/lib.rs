@@ -6,17 +6,25 @@
 //! * [`mesh`]   turns blocks into houses, roofs, arches, gardens
 //! * [`render`] OpenGL ES 2.0 renderer
 //! * [`fx`]     birds, particles
+//! * [`film`]   a video of the town growing
+//! * [`life`]   people, cats, sails and lamps
+//! * [`weather`] seasons, rain, snow, fog
 //! * [`game`]   input, camera, animation; the API used by the platform shells
+//! * [`music`]  two calm tunes, for the day and for the night
 //! * [`sound`]  synthesised sound effects
 
+pub mod film;
 pub mod fx;
 pub mod game;
 pub mod grid;
 pub mod lessons;
+pub mod life;
 pub mod mesh;
+pub mod music;
 pub mod render;
 pub mod sound;
 pub mod town;
+pub mod weather;
 
 pub use game::{Event, Game};
 pub use glow;

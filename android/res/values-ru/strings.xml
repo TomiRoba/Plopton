@@ -65,6 +65,11 @@
         <item>Проход</item>
         <item>Терраса</item>
         <item>Тайный сад</item>
+        <item>Маяк</item>
+        <item>Мельница</item>
+        <item>Рынок</item>
+        <item>Причал</item>
+        <item>Мостик</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Коснитесь светящегося места на воде.</item>
@@ -78,6 +83,11 @@
         <item>Соедините два высоких дома верхним этажом, и под ним откроется арка.</item>
         <item>Постройте выше с двух сторон от низкого дома. Его крыша может стать террасой.</item>
         <item>Замкните кольцо домов вокруг пустого места, и внутри вырастет сад.</item>
+        <item>Поставь пять этажей одного цвета отдельно от всех у воды. Ночью маяк светит лучом.</item>
+        <item>Построй три этажа посреди пустой земли, чтобы она была со всех сторон.</item>
+        <item>Оставь рядом с домом открытую площадь. В её середине появятся прилавки.</item>
+        <item>Поставь один кусочек земли перед домом у воды. Он станет причалом с лодкой.</item>
+        <item>Построй два высоких дома через одно свободное место. Высоко между ними может появиться мостик.</item>
     </string-array>
     <string name="theme">Тема</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Луг</item>
         <item>Сумерки</item>
     </string-array>
+    <string name="season">Время года</string>
+    <string-array name="season_names">
+        <item>По календарю</item>
+        <item>Весна</item>
+        <item>Лето</item>
+        <item>Осень</item>
+        <item>Зима</item>
+    </string-array>
+    <string name="weather">Погода</string>
+    <string-array name="weather_names">
+        <item>Меняется сама</item>
+        <item>Ясно</item>
+        <item>Дождь или снег</item>
+        <item>Туман</item>
+    </string-array>
+    <string name="festive">Праздничные украшения</string>
+    <string name="music">Музыка</string>
+    <string name="film">Видео: как растёт город</string>
+    <string name="film_making">Снимаем… %1$d%%</string>
+    <string name="film_saved">Видео сохранено в галерею</string>
+    <string name="film_failed">Не удалось снять видео</string>
+    <string name="share">Поделиться</string>
+    <string name="discovered">Открытие: %1$s</string>
 </resources>

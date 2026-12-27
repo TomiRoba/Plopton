@@ -65,6 +65,11 @@
         <item>통로</item>
         <item>테라스</item>
         <item>비밀 정원</item>
+        <item>등대</item>
+        <item>풍차</item>
+        <item>시장</item>
+        <item>선착장</item>
+        <item>구름다리</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>물 위의 빛나는 곳을 누르세요.</item>
@@ -78,6 +83,11 @@
         <item>높은 집 두 채를 위층으로 이으면 아래에 아치가 열려요.</item>
         <item>낮은 집의 두 면을 더 높게 지으세요. 그 지붕이 테라스가 될 수 있어요.</item>
         <item>빈 곳을 집으로 빙 둘러싸면 안에 정원이 자라요.</item>
+        <item>물가에 한 가지 색으로 다섯 층을 홀로 쌓으세요. 밤에 불빛이 비칩니다.</item>
+        <item>사방이 빈 땅인 곳 한가운데에 세 층을 지으세요.</item>
+        <item>집 옆에 탁 트인 광장을 남겨 두면 가운데에 가판대가 생깁니다.</item>
+        <item>물가의 집 앞에 땅을 한 칸만 놓으면 배가 있는 선착장이 됩니다.</item>
+        <item>한 칸을 비우고 높은 집 두 채를 지으세요. 위쪽에 다리가 생길 수 있습니다.</item>
     </string-array>
     <string name="theme">테마</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>초원</item>
         <item>황혼</item>
     </string-array>
+    <string name="season">계절</string>
+    <string-array name="season_names">
+        <item>달력에 따라</item>
+        <item>봄</item>
+        <item>여름</item>
+        <item>가을</item>
+        <item>겨울</item>
+    </string-array>
+    <string name="weather">날씨</string>
+    <string-array name="weather_names">
+        <item>바뀜</item>
+        <item>맑음</item>
+        <item>비 또는 눈</item>
+        <item>안개</item>
+    </string-array>
+    <string name="festive">축제 장식</string>
+    <string name="music">음악</string>
+    <string name="film">마을이 자라는 영상</string>
+    <string name="film_making">촬영 중… %1$d%%</string>
+    <string name="film_saved">영상을 갤러리에 저장했습니다</string>
+    <string name="film_failed">영상을 만들지 못했습니다</string>
+    <string name="share">공유</string>
+    <string name="discovered">발견: %1$s</string>
 </resources>

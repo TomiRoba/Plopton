@@ -65,6 +65,11 @@
         <item>通道</item>
         <item>露臺</item>
         <item>祕密花園</item>
+        <item>燈塔</item>
+        <item>風車</item>
+        <item>市集</item>
+        <item>碼頭</item>
+        <item>小橋</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>點一下水面上發光的位置。</item>
@@ -78,6 +83,11 @@
         <item>用上層把兩座高房子連起來，下面就會出現拱門。</item>
         <item>在矮房子的兩側蓋得更高，它的屋頂可能會變成露臺。</item>
         <item>用房子把一塊空地圍起來，裡面就會長出花園。</item>
+        <item>在水邊單獨疊起五層同色的方塊，夜裡燈光會照亮海面。</item>
+        <item>在四周都是空地的地方蓋三層。</item>
+        <item>在房子旁邊留出一片開闊的廣場，中間會出現攤位。</item>
+        <item>在水邊的房子前放一塊地，它會變成停著小船的碼頭。</item>
+        <item>隔一個空位蓋兩棟高樓，高處可能會出現一座小橋。</item>
     </string-array>
     <string name="theme">主題</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>草地</item>
         <item>黃昏</item>
     </string-array>
+    <string name="season">季節</string>
+    <string-array name="season_names">
+        <item>依照日曆</item>
+        <item>春</item>
+        <item>夏</item>
+        <item>秋</item>
+        <item>冬</item>
+    </string-array>
+    <string name="weather">天氣</string>
+    <string-array name="weather_names">
+        <item>自動變化</item>
+        <item>晴</item>
+        <item>雨或雪</item>
+        <item>霧</item>
+    </string-array>
+    <string name="festive">節慶裝飾</string>
+    <string name="music">音樂</string>
+    <string name="film">小鎮成長影片</string>
+    <string name="film_making">正在拍攝… %1$d%%</string>
+    <string name="film_saved">影片已儲存到相簿</string>
+    <string name="film_failed">無法製作影片</string>
+    <string name="share">分享</string>
+    <string name="discovered">發現：%1$s</string>
 </resources>

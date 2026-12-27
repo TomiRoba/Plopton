@@ -38,6 +38,7 @@ final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private int lastState = -1;
     private boolean drawn;
     private volatile Shot shot;
+    private volatile Film film;
     volatile boolean saver = true;
 
     GameView(Context context, Listener listener, boolean smooth) {
@@ -57,6 +58,11 @@ final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
     /** Reads back the next frame. */
     void takeShot(Shot s) {
         shot = s;
+    }
+
+    /** Draws the frames of a film instead of the game until it is finished. */
+    void record(Film f) {
+        film = f;
     }
 
     @Override
@@ -91,6 +97,12 @@ final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
+        Film f = film;
+        if (f != null) {
+            if (!f.step()) film = null;
+            last = 0;
+            return;
+        }
         long now = System.nanoTime();
         float dt = last == 0 ? 1 / 60f : (now - last) * 1e-9f;
         last = now;

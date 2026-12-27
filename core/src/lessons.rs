@@ -5,7 +5,7 @@
 //! missing block of the plan which needs the least work.
 
 use crate::grid::{Grid, NONE};
-use crate::mesh::Builder;
+use crate::mesh::{Builder, Landmark};
 use crate::town::{Town, LEVELS};
 use glam::Vec2;
 
@@ -21,7 +21,13 @@ pub const STILTS: u8 = 7;
 pub const BRIDGE: u8 = 8;
 pub const TERRACE: u8 = 9;
 pub const GARDEN: u8 = 10;
-pub const COUNT: u8 = 11;
+/// The tutorial ends here, the rest is for discovering.
+pub const LIGHTHOUSE: u8 = 11;
+pub const WINDMILL: u8 = 12;
+pub const MARKET: u8 = 13;
+pub const PIER: u8 = 14;
+pub const FOOTBRIDGE: u8 = 15;
+pub const COUNT: u8 = 16;
 
 type Block = (u32, i32);
 
@@ -34,6 +40,15 @@ fn forms(g: &Grid, t: &Town, c: u32) -> u32 {
     found(ISLAND, t.solid(c, 0));
     found(HOUSE, t.solid(c, 1));
     found(GARDEN, t.garden[c as usize]);
+    match b.landmark(c) {
+        Some(Landmark::Lighthouse) => found(LIGHTHOUSE, true),
+        Some(Landmark::Windmill) => found(WINDMILL, true),
+        None => {}
+    }
+    found(MARKET, b.market(c));
+    found(PIER, b.pier(c));
+    let high = nbrs.iter().map(|&n| t.top(n)).max().unwrap_or(0);
+    found(FOOTBRIDGE, (2..=high).any(|l| b.bridge(c, l).is_some()));
     for l in 1..=t.top(c) {
         if !t.solid(c, l) {
             continue;
@@ -60,7 +75,7 @@ fn opposite(n: usize) -> impl Iterator<Item = (usize, usize)> {
 
 /// Everything that exists at or next to an edited cell.
 pub fn around(g: &Grid, t: &Town, c: u32) -> u32 {
-    let mut m = g.around(c, 1).into_iter().map(|c| forms(g, t, c)).fold(0, |a, b| a | b);
+    let mut m = g.around(c, 2).into_iter().map(|c| forms(g, t, c)).fold(0, |a, b| a | b);
     if t.garden.iter().any(|&x| x) {
         m |= 1 << GARDEN;
     }
@@ -89,6 +104,17 @@ fn plans(g: &Grid, t: &Town, lesson: u8, c: u32) -> Vec<Vec<Block>> {
         // Between only three houses the roofs would hide the garden.
         GARDEN if !t.solid(c, 1) && nbrs.len() > 3 => {
             vec![[(c, 0)].into_iter().chain(nbrs.iter().map(|&n| (n, 0))).chain(nbrs.iter().map(|&n| (n, 1))).collect()]
+        }
+        LIGHTHOUSE => vec![column(c, 5).collect()],
+        WINDMILL => vec![nbrs.iter().map(|&n| (n, 0)).chain(column(c, 3)).collect()],
+        MARKET => {
+            let far = g.around(c, 2).into_iter().filter(|n| *n != c && !nbrs.contains(n));
+            let square = || [(c, 0)].into_iter().chain(nbrs.iter().map(|&n| (n, 0)));
+            far.map(|n| square().chain(column(n, 1)).collect()).collect()
+        }
+        PIER => nbrs.iter().map(|&n| column(n, 1).chain([(c, 0)]).collect()).collect(),
+        FOOTBRIDGE if nbrs.len() == 4 => {
+            (0..2).map(|i| column(nbrs[i], 3).chain(column(nbrs[i + 2], 3)).collect()).collect()
         }
         _ => Vec::new(),
     }

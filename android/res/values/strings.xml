@@ -65,6 +65,11 @@
         <item>Passage</item>
         <item>Terrace</item>
         <item>Secret garden</item>
+        <item>Lighthouse</item>
+        <item>Windmill</item>
+        <item>Market</item>
+        <item>Pier</item>
+        <item>Footbridge</item>
     </string-array>
     <string-array name="lesson_texts">
         <item>Tap the glowing spot on the water.</item>
@@ -78,6 +83,11 @@
         <item>Join two tall houses with an upper floor and an archway opens below.</item>
         <item>Build higher on two sides of a low house. Its roof can become a terrace.</item>
         <item>Close a ring of houses around an empty spot and a garden grows inside.</item>
+        <item>Stack five storeys of one colour alone by the water. Its lamp shines at night.</item>
+        <item>Build three storeys in the middle of empty ground on all sides.</item>
+        <item>Leave an open square next to a house. Stalls appear in its middle.</item>
+        <item>Put a single piece of land in front of a house by the water. It turns into a jetty with a boat.</item>
+        <item>Build two tall houses with one free spot between them. A bridge may appear high above.</item>
     </string-array>
     <string name="theme">Theme</string>
     <string-array name="theme_names">
@@ -88,4 +98,27 @@
         <item>Meadow</item>
         <item>Dusk</item>
     </string-array>
+    <string name="season">Season</string>
+    <string-array name="season_names">
+        <item>By the calendar</item>
+        <item>Spring</item>
+        <item>Summer</item>
+        <item>Autumn</item>
+        <item>Winter</item>
+    </string-array>
+    <string name="weather">Weather</string>
+    <string-array name="weather_names">
+        <item>Changing</item>
+        <item>Clear</item>
+        <item>Rain or snow</item>
+        <item>Fog</item>
+    </string-array>
+    <string name="festive">Festive decorations</string>
+    <string name="music">Music</string>
+    <string name="film">Film of the town growing</string>
+    <string name="film_making">Filming… %1$d%%</string>
+    <string name="film_saved">The film is in your gallery</string>
+    <string name="film_failed">The film did not work</string>
+    <string name="share">Share</string>
+    <string name="discovered">Discovered: %1$s</string>
 </resources>

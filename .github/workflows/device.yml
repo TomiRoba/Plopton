@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [21, 34]
-        part: [play, update]
+        part: [play, update, film]
     env:
       # avdmanager and the emulator disagree about the default folder.
       ANDROID_AVD_HOME: /home/runner/avd

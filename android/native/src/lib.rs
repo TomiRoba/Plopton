@@ -9,7 +9,9 @@ use jni::sys::{jboolean, jbyteArray, jfloat, jint, jintArray, jstring};
 use jni::JNIEnv;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::sync::Mutex;
-use town_core::{glow, mesh, sound, Event, Game};
+use town_core::mesh::Season;
+use town_core::weather::Forecast;
+use town_core::{film, glow, mesh, music, sound, Event, Game};
 
 static GAME: Mutex<Option<Game>> = Mutex::new(None);
 
@@ -121,6 +123,29 @@ export!(Java_io_github_tomiroba_town_Native_teach(env, known: jint, lesson: jint
     with(|g| g.teach(known as u32, u8::try_from(lesson).ok()));
 });
 
+// 0 spring to 3 winter; 0 changing, 1 clear, 2 rain or snow, 3 fog.
+export!(Java_io_github_tomiroba_town_Native_world(env, season: jint, weather: jint, festive: jboolean, now: jboolean) {
+    let season = [Season::Spring, Season::Summer, Season::Autumn, Season::Winter][season.clamp(0, 3) as usize];
+    let weather = [Forecast::Changing, Forecast::Clear, Forecast::Wet, Forecast::Fog][weather.clamp(0, 3) as usize];
+    with(|g| g.set_world(season, weather, festive != 0, now != 0));
+});
+
+export!(Java_io_github_tomiroba_town_Native_seed(env, seed: jint) { with(|g| g.seed(seed as u32)); });
+
+// Returns the number of frames, 0 if it is not possible.
+export!(Java_io_github_tomiroba_town_Native_filmStart(env, w: jint, h: jint) -> jint {
+    with(|g| g.film_start(w, h).map_or(0, |()| film::FRAMES as jint))
+});
+
+export!(Java_io_github_tomiroba_town_Native_filmFrame(env) -> jbyteArray {
+    match with(Game::film_frame) {
+        Some(frame) => bytes(&env, &frame),
+        None => std::ptr::null_mut(),
+    }
+});
+
+export!(Java_io_github_tomiroba_town_Native_filmEnd(env) { with(Game::film_end); });
+
 export!(Java_io_github_tomiroba_town_Native_quality(env, tier: jint, step: jint) {
     with(|g| g.set_quality(u8::try_from(tier).ok(), step.max(0) as usize));
 });
@@ -168,5 +193,15 @@ export!(Java_io_github_tomiroba_town_Native_sounds(env, dir: JString) {
     let d: String = d.into();
     for (name, wav) in sound::all() {
         let _ = std::fs::write(format!("{d}/{name}.wav"), wav);
+    }
+});
+
+// Takes a few seconds on old phones.
+export!(Java_io_github_tomiroba_town_Native_music(env, dir: JString) {
+    let Ok(d) = env.get_string(&dir) else { return };
+    let d: String = d.into();
+    for (name, wav) in music::all() {
+        // Never leave half a file behind.
+        let _ = std::fs::write(format!("{d}/{name}.part"), wav).and_then(|()| std::fs::rename(format!("{d}/{name}.part"), format!("{d}/{name}.wav")));
     }
 });

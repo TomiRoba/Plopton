@@ -41,4 +41,14 @@ final class Native {
     static native int[] pixels();
     static native int[] palette();
     static native void sounds(String dir);
+    /** Writes the tunes day.wav and night.wav, which takes a moment. */
+    static native void music(String dir);
+    /** @param season 0 spring .. 3 winter
+     *  @param weather 0 changing, 1 clear, 2 rain or snow, 3 fog */
+    static native void world(int season, int weather, boolean festive, boolean now);
+    static native void seed(int seed);
+    /** The film of the growing town: number of frames or 0, then I420 pictures until null. On the GL thread. */
+    static native int filmStart(int w, int h);
+    static native byte[] filmFrame();
+    static native void filmEnd();
 }
