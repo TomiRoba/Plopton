@@ -11,6 +11,7 @@ import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -18,6 +19,7 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
@@ -38,7 +40,7 @@ final class Film {
     }
 
     private static final int FPS = 30, RATE = 22050;
-    private static final int[][] SIZES = {{720, 1280}, {480, 848}, {368, 640}, {240, 432}, {144, 256}};
+    private static final int[][] SIZES = {{720, 1280}, {480, 848}, {368, 640}, {240, 432}, {224, 400}, {144, 256}};
     @SuppressWarnings("deprecation")
     private static final int[] COLORS = {
         MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible,
@@ -62,7 +64,7 @@ final class Film {
     private MediaCodec video;
     private MediaMuxer muxer;
     private int width, height, frames, frame, videoTrack, soundTrack = -1, played;
-    private boolean begun, muxing, planar;
+    private boolean begun, muxing, planar, direct;
     private volatile boolean cancelled;
 
     /** @param music WAV file for the background, may be missing */
@@ -197,9 +199,11 @@ final class Film {
             video.queueInputBuffer(i, 0, 0, at, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             return;
         }
-        Image image = video.getInputImage(i);
+        Image image = direct ? null : video.getInputImage(i);
         int size = width * height;
         if (image == null) {
+            // Android 5 cannot always describe its own buffers, these formats are simple enough.
+            direct = true;
             ByteBuffer b = video.getInputBuffer(i);
             b.clear();
             if (!planar) mixColours(picture);
@@ -358,23 +362,45 @@ final class Film {
 
     // ---- gallery --------------------------------------------------------
 
+    @SuppressWarnings("deprecation")
     private Uri store() throws Exception {
         ContentResolver r = context.getContentResolver();
         ContentValues v = new ContentValues();
-        v.put(MediaStore.Video.Media.DISPLAY_NAME, "town-" + System.currentTimeMillis() + ".mp4");
+        String name = "town-" + System.currentTimeMillis() + ".mp4", album = context.getString(R.string.app_name);
+        v.put(MediaStore.Video.Media.DISPLAY_NAME, name);
         v.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
         if (Build.VERSION.SDK_INT >= 29) {
-            v.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/" + context.getString(R.string.app_name));
+            v.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/" + album);
+        } else {
+            // Here the gallery only takes films which already have their place.
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), album);
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("No folder " + dir);
+            File to = new File(dir, name);
+            try (OutputStream out = new FileOutputStream(to)) {
+                copy(out);
+            } catch (Exception e) {
+                to.delete();
+                throw e;
+            }
+            v.put(MediaStore.Video.Media.DATA, to.getPath());
+            v.put(MediaStore.Video.Media.SIZE, to.length());
         }
         Uri uri = r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
         if (uri == null) throw new IllegalStateException("No gallery");
-        try (InputStream in = new FileInputStream(file); OutputStream out = r.openOutputStream(uri)) {
-            byte[] b = new byte[65536];
-            for (int n = in.read(b); n > 0; n = in.read(b)) out.write(b, 0, n);
+        if (Build.VERSION.SDK_INT < 29) return uri;
+        try (OutputStream out = r.openOutputStream(uri)) {
+            copy(out);
         } catch (Exception e) {
             r.delete(uri, null, null);
             throw e;
         }
         return uri;
+    }
+
+    private void copy(OutputStream out) throws Exception {
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] b = new byte[65536];
+            for (int n = in.read(b); n > 0; n = in.read(b)) out.write(b, 0, n);
+        }
     }
 }
