@@ -4,6 +4,7 @@
     python tools/build_apk.py --version 0.1.0 --update-url http://10.0.2.2:8123/latest.json --out build/old.apk
     python tools/build_apk.py --version 0.1.1 --update-url http://10.0.2.2:8123/latest.json --out build/new.apk
     python tools/device_test.py play build/old.apk build/new.apk shots
+    python tools/device_test.py towns build/old.apk build/new.apk shots
     python tools/device_test.py update build/old.apk build/new.apk shots
     python tools/device_test.py film build/old.apk build/new.apk shots
 
@@ -55,7 +56,8 @@ class Device:
 
     def nodes(self):
         """Texts and positions of everything on screen."""
-        shell("uiautomator dump /data/local/tmp/ui.xml", check=False)
+        # It fails while something moves and must not leave the last screen behind.
+        shell("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml", check=False)
         xml = shell("cat /data/local/tmp/ui.xml", check=False)
         found = []
         for n in re.findall(r"<node [^>]*>", xml):
@@ -166,7 +168,7 @@ def main():
     # Android explains full screen apps once, on top of the game.
     shell("settings put secure immersive_mode_confirmations confirmed", check=False)
     adb("logcat", "-c")
-    {"play": play, "update": update, "film": film}[part](d, new)
+    {"play": play, "towns": towns, "update": update, "film": film}[part](d, new)
     d.check()
     print("Everything works, version", d.version())
 
@@ -235,6 +237,17 @@ def play(d, _):
     shell("input keyevent 4")
     time.sleep(1)
     d.shot("3-night")
+
+
+def begin(d):
+    """Past the opening animation and the tutorial."""
+    d.start()
+    time.sleep(6)
+    d.press("Close", tries=8)
+
+
+def towns(d, _):
+    begin(d)
     d.open("Towns", "New town")
     d.shot("4-towns")
     d.press("Surprise me")
@@ -275,9 +288,7 @@ def play(d, _):
 
 def film(d, _):
     """Makes the video of the growing town and checks what came out."""
-    d.start()
-    time.sleep(6)
-    d.press("Close", tries=8)
+    begin(d)
     d.open("Towns", "New town")
     d.press("Surprise me")
     time.sleep(6)
@@ -296,6 +307,7 @@ def film(d, _):
         time.sleep(2)
     print(f"Film took {time.time() - start:.0f} s")
     d.shot("5-film-done")
+    d.check()
     path = shell("ls /sdcard/Movies/Plopton/*.mp4 /sdcard/Movies/*.mp4 2>/dev/null", check=False).splitlines()[0]
     adb("pull", path, d.out / "film.mp4")
     d.press("Close")

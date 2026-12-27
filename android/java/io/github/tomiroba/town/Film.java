@@ -38,7 +38,13 @@ final class Film {
     }
 
     private static final int FPS = 30, RATE = 22050;
-    private static final int[][] SIZES = {{720, 1280}, {480, 848}, {360, 640}, {240, 432}, {144, 256}};
+    private static final int[][] SIZES = {{720, 1280}, {480, 848}, {368, 640}, {240, 432}, {144, 256}};
+    @SuppressWarnings("deprecation")
+    private static final int[] COLORS = {
+        MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible,
+        MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar,
+        MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar,
+    };
     private static final long WAIT = 10000;
 
     private static final class Packet {
@@ -56,7 +62,7 @@ final class Film {
     private MediaCodec video;
     private MediaMuxer muxer;
     private int width, height, frames, frame, videoTrack, soundTrack = -1, played;
-    private boolean begun, muxing;
+    private boolean begun, muxing, planar;
     private volatile boolean cancelled;
 
     /** @param music WAV file for the background, may be missing */
@@ -131,38 +137,50 @@ final class Film {
     /** The largest size which an encoder of this phone accepts. */
     private MediaCodec encoder() throws Exception {
         MediaCodecInfo[] all = new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos();
-        Exception last = null;
         for (int[] size : SIZES) {
             for (MediaCodecInfo c : all) {
                 if (!c.isEncoder()) continue;
-                MediaCodec codec = null;
+                MediaCodecInfo.CodecCapabilities can;
                 try {
-                    MediaCodecInfo.CodecCapabilities can = c.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC);
-                    if (can == null || !can.getVideoCapabilities().isSizeSupported(size[0], size[1])) continue;
-                    boolean flexible = false;
-                    for (int f : can.colorFormats) flexible |= f == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible;
-                    if (!flexible) continue;
-                    MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size[0], size[1]);
-                    f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-                    int rate = can.getVideoCapabilities().getBitrateRange().clamp(size[0] * size[1] * 9);
-                    f.setInteger(MediaFormat.KEY_BIT_RATE, rate);
-                    f.setInteger(MediaFormat.KEY_FRAME_RATE, FPS);
-                    f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-                    codec = MediaCodec.createByCodecName(c.getName());
-                    codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-                    width = size[0];
-                    height = size[1];
-                    return codec;
+                    can = c.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC);
                 } catch (IllegalArgumentException e) {
                     // Not an encoder for this kind of video.
-                    if (codec != null) codec.release();
-                } catch (Exception e) {
-                    last = e;
-                    if (codec != null) codec.release();
+                    continue;
+                }
+                if (can == null || !can.getVideoCapabilities().isSizeSupported(size[0], size[1])) continue;
+                for (int color : COLORS) {
+                    for (int f : can.colorFormats) {
+                        if (f != color) continue;
+                        MediaCodec codec = configure(c.getName(), can, size, color);
+                        if (codec != null) return codec;
+                    }
                 }
             }
         }
-        throw last != null ? last : new IllegalStateException("No video encoder");
+        throw new IllegalStateException("No video encoder");
+    }
+
+    /** Some encoders of Android 5 list formats and sizes which they refuse. */
+    private MediaCodec configure(String name, MediaCodecInfo.CodecCapabilities can, int[] size, int color) {
+        MediaCodec codec = null;
+        try {
+            MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size[0], size[1]);
+            f.setInteger(MediaFormat.KEY_COLOR_FORMAT, color);
+            f.setInteger(MediaFormat.KEY_BIT_RATE, can.getVideoCapabilities().getBitrateRange().clamp(size[0] * size[1] * 9));
+            f.setInteger(MediaFormat.KEY_FRAME_RATE, FPS);
+            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            codec = MediaCodec.createByCodecName(name);
+            codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            width = size[0];
+            height = size[1];
+            planar = color == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar;
+            Log.i("Town", "Film with " + name + ", " + width + "x" + height + ", format " + color);
+            return codec;
+        } catch (Exception e) {
+            Log.i("Town", name + " refused " + size[0] + "x" + size[1] + ", format " + color + ": " + e);
+            if (codec != null) codec.release();
+            return null;
+        }
     }
 
     // ---- pictures -------------------------------------------------------
@@ -180,13 +198,31 @@ final class Film {
             return;
         }
         Image image = video.getInputImage(i);
-        if (image == null) throw new IllegalStateException("No access to the picture");
-        Image.Plane[] planes = image.getPlanes();
         int size = width * height;
+        if (image == null) {
+            ByteBuffer b = video.getInputBuffer(i);
+            b.clear();
+            if (!planar) mixColours(picture);
+            b.put(picture, 0, size * 3 / 2);
+            video.queueInputBuffer(i, 0, size * 3 / 2, at, 0);
+            return;
+        }
+        Image.Plane[] planes = image.getPlanes();
         copy(picture, 0, width, height, planes[0]);
         copy(picture, size, width / 2, height / 2, planes[1]);
         copy(picture, size * 5 / 4, width / 2, height / 2, planes[2]);
         video.queueInputBuffer(i, 0, size * 3 / 2, at, 0);
+    }
+
+    /** From all U and then all V to pairs of both. */
+    private void mixColours(byte[] picture) {
+        int size = width * height, n = size / 4;
+        byte[] both = new byte[2 * n];
+        for (int i = 0; i < n; i++) {
+            both[2 * i] = picture[size + i];
+            both[2 * i + 1] = picture[size + n + i];
+        }
+        System.arraycopy(both, 0, picture, size, both.length);
     }
 
     private byte[] line = new byte[0];

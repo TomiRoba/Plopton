@@ -152,14 +152,14 @@ fn i420(px: &[u8], w: usize, h: usize) -> Vec<u8> {
     let (us, vs) = chroma.split_at_mut(w * h / 4);
     for (y, line) in luma.chunks_mut(w).enumerate() {
         let row = &px[(h - 1 - y) * w * 4..][..w * 4];
-        for (o, p) in line.iter_mut().zip(row.chunks_exact(4)) {
+        for (o, p) in line.iter_mut().zip(row.as_chunks::<4>().0) {
             let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
             *o = ((66 * r + 129 * g + 25 * b + 4224) >> 8) as u8;
         }
         if y % 2 == 0 {
             let below = &px[(h - 2 - y) * w * 4..][..w * 4];
             let (u, v) = (&mut us[y / 2 * w / 2..][..w / 2], &mut vs[y / 2 * w / 2..][..w / 2]);
-            for (x, (a, c)) in row.chunks_exact(8).zip(below.chunks_exact(8)).enumerate() {
+            for (x, (a, c)) in row.as_chunks::<8>().0.iter().zip(below.as_chunks::<8>().0).enumerate() {
                 let sum = |k: usize| i32::from(a[k]) + i32::from(a[k + 4]) + i32::from(c[k]) + i32::from(c[k + 4]);
                 let (r, g, b) = (sum(0), sum(1), sum(2));
                 u[x] = ((-38 * r - 74 * g + 112 * b + 131_584) >> 10) as u8;

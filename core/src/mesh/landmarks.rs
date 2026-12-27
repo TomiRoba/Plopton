@@ -357,7 +357,7 @@ impl Builder<'_> {
                 b.flat([q[0] - Vec3::Y * 0.035, q[1] - Vec3::Y * 0.035, q[1], q[0]], mul(col, 0.94));
             }
             for k in 0..6 {
-                let fruit = rgb([0xE4573D, 0xF6BE4B, 0x74B266, 0xF08A3C][(h >> 6) as usize + k / 2 & 3]);
+                let fruit = rgb([0xE4573D, 0xF6BE4B, 0x74B266, 0xF08A3C][((h >> 6) as usize + k / 2) & 3]);
                 let q = f.at(-0.115 + 0.046 * k as f32, 0.185, if k % 2 == 0 { 0.02 } else { -0.03 });
                 gem_plain(d, q, 0.026, fruit);
             }
