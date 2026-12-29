@@ -1,20 +1,51 @@
+<div align="center">
+
+<img src="design/icon.png" alt="Plopton" width="128" />
+
 # Plopton
 
-A calm town building toy for Android. Tap the sea to raise an
-island, tap again to build a house, and watch blocks turn into towers, arches,
-terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
+**A calm town building toy for Android.**<br>
+Tap the sea to raise an island, tap again to build a house,<br>
+and watch blocks turn into towers, arches, gardens and quays.
 
-![A town on the water](design/screenshots/day.png)
+<a href="https://github.com/TomiRoba/Plopton/releases/latest"><img alt="Get Plopton for Android" height="56" src="docs/buttons/android.svg"></a>
+<a href="https://t.me/TomiRoba"><img alt="Write on Telegram" height="56" src="docs/buttons/telegram.svg"></a>
 
-| Dusk | Night |
-| --- | --- |
-| ![Dusk](design/screenshots/dusk.png) | ![Night](design/screenshots/night.png) |
+[![release](https://img.shields.io/github/v/release/TomiRoba/Plopton?style=flat&labelColor=1c1c1f&color=ff7a5c&label=release&logo=github&logoColor=ff7a5c)](https://github.com/TomiRoba/Plopton/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/TomiRoba/Plopton/total?style=flat&labelColor=1c1c1f&color=ff7a5c&label=downloads&logo=icloud&logoColor=ff7a5c)](https://github.com/TomiRoba/Plopton/releases)
+[![platform](https://img.shields.io/badge/platform-Android%205.0%2B-ff7a5c?style=flat&labelColor=1c1c1f&logo=android&logoColor=ff7a5c)](https://github.com/TomiRoba/Plopton/releases/latest)
+[![Rust](https://img.shields.io/badge/language-Rust-ff7a5c?style=flat&labelColor=1c1c1f&logo=rust&logoColor=ff7a5c)](https://github.com/TomiRoba/Plopton)
+[![license](https://img.shields.io/github/license/TomiRoba/Plopton?style=flat&labelColor=1c1c1f&color=ff7a5c&label=license)](LICENSE)
+
+---
+
+![One town in winter, on a summer day, at dusk and at night](docs/hero.webp)
+
+</div>
+
+## ✨ Features
+
+- 🏘️ **No two houses are alike**: brick, stone, planks or timber frame, with their own windows, doors and ivy.
+- 🏰 **Shapes from the surroundings**: spires, terraces, arches, gardens in closed courtyards.
+- 🎨 15 colours, undo and redo, any number of saved towns.
+- 🌅 **Time of day**, from dawn to a night with lit windows.
+- 🍁 **Four seasons**, rain, snow, fog and rainbows.
+- 🚶 People walk along the quays, cats sleep on the roofs.
+- 🗼 A lighthouse, a windmill, a market and a pier appear from the right blocks.
+- 🎬 **A ten second film** of your town growing out of the sea.
+- 🔗 Share a town as a short text code.
+- 🎵 Calm music, one tune for the day and one for the night.
+- 📱 **Made for old phones**: Android 5.0 is enough.
+- 🌍 16 languages.
+- ✋ No goals, no ads, no purchases, no tracking.
+- 📖 Free and open source, about 2 MB.
 
 | Winter | Autumn rain |
 | --- | --- |
 | ![Winter](design/screenshots/winter.png) | ![Autumn rain](design/screenshots/rain.png) |
 
-## Features
+<details>
+<summary><b>Every feature in detail</b></summary>
 
 - No two houses are alike: brick, stone, siding, planks, plaster or timber frame,
   with their own shades, windows, doors, chimneys, dormers and ivy
@@ -37,7 +68,9 @@ terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
   Polish, Turkish, Indonesian, Hindi
 - Updates itself from GitHub releases
 
-## Controls
+</details>
+
+## 👆 Controls
 
 | Gesture | Action |
 | --- | --- |
@@ -46,7 +79,7 @@ terraces, gardens and quays. No goals, no ads, no purchases, no tracking.
 | Drag | Look around |
 | Two fingers | Move, zoom and turn |
 
-## Made for old phones
+## 📱 Made for old phones
 
 Android 5.0 and OpenGL ES 2.0 are enough.
 
@@ -56,7 +89,8 @@ Android 5.0 and OpenGL ES 2.0 are enough.
 - Quality and resolution adapt to the speed of the device while playing
 - While only the water moves, the frame rate is halved to save battery
 
-## Building
+<details>
+<summary><b>Build it yourself</b></summary>
 
 Needs Rust, a JDK, Python 3 and the Android SDK with platform 36, build-tools 36
 and an NDK. There is no Gradle.
@@ -78,7 +112,10 @@ Releases are signed with a private key. `tools/build_apk.py --release` reads
 `keyAlias=`; the key store lies in the same folder.
 Updates only install over an app signed with the same key.
 
-## Code
+</details>
+
+<details>
+<summary><b>Where things are</b></summary>
 
 | Folder | Content |
 | --- | --- |
@@ -87,7 +124,9 @@ Updates only install over an app signed with the same key.
 | `desktop` | Development window and headless screenshots |
 | `tools` | APK build, device tests, icon drawing, tutorial pictures |
 
-## License
+</details>
+
+## 📜 License
 
 [MIT](LICENSE). Inspired by Townscaper by Oskar Stålberg; this project is not
 affiliated with it and contains none of its code or assets.
